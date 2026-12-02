@@ -1,3 +1,15 @@
+lingmo-reminders (1.1.0) unstable; urgency=medium
+
+  * Repeating reminders: daily, weekdays, weekly, monthly and yearly, with the
+    date of the next turn shown on the row.
+  * A repeating reminder ticked off moves to its next turn instead of finishing.
+  * Notifications when a reminder comes due, with Complete and Snooze, sent by
+    a windowless copy the session starts at login, or by the window when that
+    copy is not running.
+  * Overdue reminders are counted in Today, and read in red on their row.
+
+ -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 04:10:00 +0800
+
 lingmo-reminders (1.0.0) unstable; urgency=medium
 
   * Initial release: smart lists over every reminder, lists of sections and

@@ -14,8 +14,10 @@
 
 #include "base/event_loop.h"
 #include "base/i18n.h"
-#include "ui/application.h"
+#include "duetext.h"
 #include "glyphs.h"
+#include "noticeservice.h"
+#include "ui/application.h"
 #include "ui/clipboard.h"
 #include "ui/dialog_window.h"
 #include "ui/keys.h"
@@ -398,7 +400,8 @@ private:
 
 } // namespace
 
-// A reminder: a checkbox, its emoji and its title. A press on the box ticks it
+// A reminder: a checkbox, its emoji and its title, and the day it is due on,
+// with a mark beside it when it comes back round. A press on the box ticks it
 // off; a double click on the title renames it.
 class ItemRow : public ui::View
 {
@@ -410,6 +413,8 @@ public:
         , m_item(item)
         , m_done(data.done)
         , m_startEmpty(data.title.empty())
+        , m_repeats(data.repeat != Repeat::Never)
+        , m_late(Store::daysBetween(Store::today(), data.due) < 0)
     {
         setName("item-row-" + std::to_string(section) + "-" + std::to_string(item));
         setTracksHover(true);
@@ -419,6 +424,19 @@ public:
         m_text->setVerticallyCentered(true);
         m_text->setColor(ui::ColorRecipe{data.done ? ui::Theme::current().text.withAlpha(0.35)
                                                    : ui::Theme::current().text});
+        m_due = addChild<Label>();
+        m_due->setFontSize(12.5);
+        m_due->setTextAlignment(Label::TextAlignment::Right);
+        m_due->setVerticallyCentered(true);
+        m_due->setElide(Label::Elide::Right);
+        m_due->setText(m_late ? dueSummary(data.due, Store::today()) : dueText(data.due, Store::today()));
+        // What wants attention says so in red, as the date of a reminder that
+        // has been waiting should; the rest stay quiet beside the title, and a
+        // finished one is not asking for anything any more.
+        m_due->setColor(ui::ColorRecipe{m_late && !data.done
+                                            ? ui::accent::red
+                                            : ui::Theme::current().text.withAlpha(data.done ? 0.28 : 0.42)});
+        m_due->setVisible(!data.due.empty());
         m_editor = addChild<ui::TextField>();
         m_editor->setFrameVisible(false);
         m_editor->setFontSize(14.5);
@@ -434,8 +452,16 @@ protected:
     void layout() override
     {
         const RectF rect = localRect();
-        m_text->setGeometry({36, 0, std::max(0.0, rect.width - 36), rect.height});
-        m_editor->setGeometry({34, (rect.height - 28) / 2, std::max(0.0, rect.width - 34), 28});
+        // The date sits at the right end, and the repeat mark in front of it,
+        // so a row reads title, then when, then how often.
+        const bool dated = m_due->isVisible();
+        const double dueWidth = dated ? std::min(96.0, std::max(0.0, rect.width - 120)) : 0;
+        const double dueLeft = rect.width - dueWidth - 8;
+        m_due->setGeometry({dueLeft, 0, dueWidth, rect.height});
+        m_markX = dueLeft - 18;
+        const double textWidth = std::max(0.0, (dated ? dueLeft - (m_repeats ? 22 : 4) : rect.width) - 36);
+        m_text->setGeometry({36, 0, textWidth, rect.height});
+        m_editor->setGeometry({34, (rect.height - 28) / 2, std::max(0.0, textWidth + 2), 28});
         if (m_startEmpty && !m_editing) {
             m_startEmpty = false;
             begin(true);
@@ -453,6 +479,12 @@ protected:
                          Color{255, 255, 255, 255}, 2.0);
         } else {
             painter.strokeRoundedRect(box, side / 2, theme.text.withAlpha(isHovered() ? 0.34 : 0.2), 1);
+        }
+        if (m_repeats) {
+            glyphs::draw(painter, "repeat", {m_markX, (rect.height - 13) / 2, 13, 13},
+                         m_late && !m_done ? ui::accent::red.withAlpha(0.75)
+                                           : theme.text.withAlpha(m_done ? 0.22 : 0.34),
+                         1.5);
         }
     }
     void hoverChanged() override { requestPaint(); }
@@ -518,9 +550,13 @@ private:
     int m_item;
     bool m_done;
     bool m_startEmpty;
+    bool m_repeats;
+    bool m_late;
+    double m_markX = 0;
     bool m_editing = false;
     std::string m_before;
     Label* m_text = nullptr;
+    Label* m_due = nullptr;
     ui::TextField* m_editor = nullptr;
 };
 
@@ -1058,6 +1094,18 @@ private:
         menu.addItem(tr("No Due Date"), [this, listId, section, item] {
             m_owner.setDue(listId, section, item, std::string());
         });
+        // When it is due and how it comes back are one question, so the rule
+        // sits right under the dates.
+        ui::Menu* repeat = menu.addSubmenu(tr("Repeat"));
+        const Repeat rule = data->repeat;
+        const Repeat kRules[] = {Repeat::Never, Repeat::Daily, Repeat::Weekdays,
+                                 Repeat::Weekly, Repeat::Monthly, Repeat::Yearly};
+        for (Repeat candidate : kRules) {
+            const size_t row = repeat->addItem(repeatText(candidate), [this, listId, section, item, candidate] {
+                m_owner.setRepeat(listId, section, item, candidate);
+            });
+            repeat->setItemChecked(row, rule == candidate);
+        }
         menu.addSeparator();
         ui::Menu* assign = menu.addSubmenu(tr("Assign to"));
         for (const std::string& person : localPeople())
@@ -1568,6 +1616,40 @@ RemindersWindow::RemindersWindow()
     m_window->addShortcut(ui::NoModifier, ui::key::Escape, [this] { clearSearch(); });
 
     m_window->onCloseRequested = [this] { ui::Application::instance()->quit(); };
+
+    startNotices();
+}
+
+// The background copy of the app owns the announcements whenever it is
+// running, so a window opened beside it must not send a second copy of every
+// message. Without it — a session that started the app by hand — the window
+// speaks for itself.
+void RemindersWindow::startNotices()
+{
+    auto* app = ui::Application::instance();
+    if (!app || app->platform() != ui::Application::Platform::Wayland)
+        return;
+    base::dbus::Connection* bus = app->sessionBus();
+    if (!bus)
+        return;
+
+    base::dbus::Proxy names(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus");
+    if (!names.call("GetNameOwner", std::string("org.lingmo.RemindersWatcher")).isError())
+        return;
+
+    m_notices = std::make_unique<NoticeService>(*m_store, app->loop(), [this](const Notice& notice) {
+        // Ticking it off from the notification is the same edit the page makes.
+        m_store->tick(notice.listId, notice.section, notice.item);
+        m_store->save();
+        scheduleRefresh();
+    });
+    m_notices->setOpen([this](const Notice& notice) {
+        clearSearch();
+        selectList(notice.listId);
+        m_window->show();
+        m_window->activate();
+    });
+    m_notices->start();
 }
 
 RemindersWindow::~RemindersWindow() = default;
@@ -1661,7 +1743,9 @@ void RemindersWindow::toggleItem(const std::string& listId, int section, int ite
     const Item* data = itemAt(listId, section, item);
     if (!data)
         return;
-    m_store->setDone(listId, section, item, !data->done);
+    // A repeating reminder moves on rather than finishing, so it is still in
+    // the list afterwards with its next date.
+    m_store->tick(listId, section, item);
     m_store->save();
     scheduleRefresh();
 }
@@ -1679,6 +1763,13 @@ void RemindersWindow::toggleFlag(const std::string& listId, int section, int ite
 void RemindersWindow::setDue(const std::string& listId, int section, int item, const std::string& due)
 {
     m_store->setDue(listId, section, item, due);
+    m_store->save();
+    scheduleRefresh();
+}
+
+void RemindersWindow::setRepeat(const std::string& listId, int section, int item, Repeat repeat)
+{
+    m_store->setRepeat(listId, section, item, repeat);
     m_store->save();
     scheduleRefresh();
 }
@@ -1863,7 +1954,9 @@ std::string RemindersWindow::pageAsText() const
                 text += item.done ? "[x] " : "[ ] ";
                 text += item.title;
                 if (!item.due.empty())
-                    text += " (" + item.due + ")";
+                    text += " (" + dueText(item.due, Store::today()) + ")";
+                if (item.repeat != Repeat::Never)
+                    text += " " + repeatText(item.repeat);
                 text += "\n";
                 if (!item.done)
                     ++openCount;
@@ -1876,13 +1969,15 @@ std::string RemindersWindow::pageAsText() const
             text += entry.item->done ? "[x] " : "[ ] ";
             text += entry.item->title;
             if (!entry.item->due.empty())
-                text += " (" + entry.item->due + ")";
+                text += " (" + dueText(entry.item->due, Store::today()) + ")";
+            if (entry.item->repeat != Repeat::Never)
+                text += " " + repeatText(entry.item->repeat);
             text += "\n";
             if (!entry.item->done)
                 ++openCount;
         }
     }
-    text += "\n" + std::to_string(openCount) + " 项未完成";
+    text += "\n" + format(tr("{n} open"), {{"n", std::to_string(openCount)}});
     return text;
 }
 

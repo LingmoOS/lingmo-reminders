@@ -4,6 +4,7 @@
 #include "reminderstore.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
@@ -32,6 +33,85 @@ std::string isoTomorrow(int daysAhead)
 
 std::string today() { return isoTomorrow(0); }
 
+bool allDigits(const std::string& text)
+{
+    for (char c : text)
+        if (c < '0' || c > '9')
+            return false;
+    return !text.empty();
+}
+
+// A date at noon, so a clock change around midnight cannot land on the day
+// before or after. False when the text is not "YYYY-MM-DD".
+bool parseIso(const std::string& iso, std::tm& out)
+{
+    if (iso.size() != 10 || iso[4] != '-' || iso[7] != '-')
+        return false;
+    if (!allDigits(iso.substr(0, 4)) || !allDigits(iso.substr(5, 2))
+        || !allDigits(iso.substr(8, 2)))
+        return false;
+    std::tm value{};
+    value.tm_year = std::stoi(iso.substr(0, 4)) - 1900;
+    value.tm_mon = std::stoi(iso.substr(5, 2)) - 1;
+    value.tm_mday = std::stoi(iso.substr(8, 2));
+    if (value.tm_mon < 0 || value.tm_mon > 11 || value.tm_mday < 1 || value.tm_mday > 31)
+        return false;
+    value.tm_hour = 12;
+    value.tm_isdst = -1;
+    // mktime normalises a day the month does not have, as 31 February: the
+    // date has to come back as it went in.
+    std::tm check = value;
+    if (std::mktime(&check) == std::time_t(-1))
+        return false;
+    if (check.tm_year != value.tm_year || check.tm_mon != value.tm_mon
+        || check.tm_mday != value.tm_mday)
+        return false;
+    out = check;
+    return true;
+}
+
+std::string isoFrom(std::tm day)
+{
+    day.tm_hour = 12;
+    day.tm_isdst = -1;
+    if (std::mktime(&day) == std::time_t(-1))
+        return {};
+    char buffer[16];
+    std::strftime(buffer, sizeof(buffer), "%Y-%m-%d", &day);
+    return buffer;
+}
+
+std::string isoOf(int year, int month, int day)
+{
+    std::tm value{};
+    value.tm_year = year - 1900;
+    value.tm_mon = month - 1;
+    value.tm_mday = day;
+    return isoFrom(value);
+}
+
+bool isLeap(int year) { return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0; }
+
+int daysInMonth(int year, int month)
+{
+    static const int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (month < 1 || month > 12)
+        return 30;
+    if (month == 2 && isLeap(year))
+        return 29;
+    return kDays[month - 1];
+}
+
+// 1 for Monday to 7 for Sunday, as the locale names the days.
+int weekDay(const std::string& iso)
+{
+    std::tm day{};
+    if (!parseIso(iso, day))
+        return 0;
+    // tm_wday counts from Sunday.
+    return (day.tm_wday + 6) % 7 + 1;
+}
+
 List listWith(std::string id, std::string name, std::string color, std::string icon,
               std::vector<Section> sections)
 {
@@ -45,6 +125,40 @@ List listWith(std::string id, std::string name, std::string color, std::string i
 }
 
 } // namespace
+
+Repeat repeatOf(const std::string& token)
+{
+    if (token == "daily")
+        return Repeat::Daily;
+    if (token == "weekdays")
+        return Repeat::Weekdays;
+    if (token == "weekly")
+        return Repeat::Weekly;
+    if (token == "monthly")
+        return Repeat::Monthly;
+    if (token == "yearly")
+        return Repeat::Yearly;
+    return Repeat::Never;
+}
+
+const char* repeatToken(Repeat repeat)
+{
+    switch (repeat) {
+    case Repeat::Daily:
+        return "daily";
+    case Repeat::Weekdays:
+        return "weekdays";
+    case Repeat::Weekly:
+        return "weekly";
+    case Repeat::Monthly:
+        return "monthly";
+    case Repeat::Yearly:
+        return "yearly";
+    case Repeat::Never:
+        break;
+    }
+    return "";
+}
 
 int SmartCounts::of(Smart smart) const
 {
@@ -76,13 +190,13 @@ Store Store::sample()
     store.m_lists.push_back(listWith("reminders", "Reminders", "#2F8BF5", "list",
         {{"Reminders",
           {
-              {.title = "Water the plants", .emoji = "🌱"},
+              {.title = "Water the plants", .emoji = "🌱", .due = today(), .repeat = Repeat::Daily},
               {.title = "Call the dentist", .emoji = "☎️"},
               {.title = "Renew the passport", .emoji = "🛂", .due = soon},
               {.title = "Book the train tickets", .emoji = "🚆", .due = today()},
               {.title = "Read the camera manual", .emoji = "📘"},
               {.title = "Back up the laptop", .emoji = "💾"},
-              {.title = "Pay the deposit", .emoji = "💳", .due = later},
+              {.title = "Pay the deposit", .emoji = "💳", .due = later, .repeat = Repeat::Monthly},
               {.title = "Order new glasses", .emoji = "👓"},
               {.title = "Write the week summary", .emoji = "✍️"},
               {.title = "Sort the holiday photos", .emoji = "🖼️"},
@@ -216,14 +330,14 @@ Store Store::sample()
         {{"Home",
           {
               {.title = "Change the sheets", .emoji = "🛏️"},
-              {.title = "Empty the dishwasher", .emoji = "🍽️"},
+              {.title = "Empty the dishwasher", .emoji = "🍽️", .due = soon, .repeat = Repeat::Weekly},
               {.title = "Take out the recycling", .emoji = "♻️"},
               {.title = "Vacuum the stairs", .emoji = "🧹"},
               {.title = "Clean the windows", .emoji = "🪟"},
               {.title = "Fix the shelf", .emoji = "🔨"},
               {.title = "Replace the filter", .emoji = "🧽"},
               {.title = "Sort the mail", .emoji = "📬"},
-              {.title = "Pay the utilities", .emoji = "💡"},
+              {.title = "Pay the utilities", .emoji = "💡", .due = later, .repeat = Repeat::Monthly},
               {.title = "Book the plumber", .emoji = "🔧"},
               {.title = "Wash the car", .emoji = "🚙"},
               {.title = "Buy light bulbs", .emoji = "💡", .due = later},
@@ -289,7 +403,9 @@ SmartCounts Store::counts() const
                 ++counts.all;
                 if (!item.due.empty()) {
                     ++counts.scheduled;
-                    if (item.due == day)
+                    // The card is what wants attention today: a reminder whose
+                    // day has passed wants it as much as one dated today.
+                    if (item.due <= day)
                         ++counts.today;
                 }
                 if (item.flagged)
@@ -312,7 +428,7 @@ std::vector<Store::Entry> Store::entries(Smart smart) const
                 bool match = false;
                 switch (smart) {
                 case Smart::Today:
-                    match = !item.done && item.due == day;
+                    match = !item.done && !item.due.empty() && item.due <= day;
                     break;
                 case Smart::Scheduled:
                     match = !item.done && !item.due.empty();
@@ -338,48 +454,69 @@ std::vector<Store::Entry> Store::entries(Smart smart) const
     return entries;
 }
 
-void Store::setDone(const std::string& listId, int section, int item, bool done)
+Item* Store::mutableItem(const std::string& listId, int section, int item)
 {
     List* target = list(listId);
     if (!target || section < 0 || size_t(section) >= target->sections.size())
-        return;
+        return nullptr;
     auto& items = target->sections[size_t(section)].items;
     if (item < 0 || size_t(item) >= items.size())
-        return;
-    items[size_t(item)].done = done;
+        return nullptr;
+    return &items[size_t(item)];
+}
+
+void Store::setDone(const std::string& listId, int section, int item, bool done)
+{
+    if (Item* data = mutableItem(listId, section, item))
+        data->done = done;
+}
+
+bool Store::tick(const std::string& listId, int section, int item)
+{
+    Item* data = mutableItem(listId, section, item);
+    if (!data)
+        return false;
+    // A repeating reminder is ticked off by being sent on to its next turn:
+    // it stays open, dated again, instead of gathering in the completed list.
+    if (!data->done && data->repeat != Repeat::Never && !data->due.empty()) {
+        const std::string next = nextOccurrence(data->due, data->repeat, today());
+        if (!next.empty()) {
+            data->due = next;
+            return true;
+        }
+    }
+    data->done = !data->done;
+    return false;
 }
 
 void Store::setFlagged(const std::string& listId, int section, int item, bool flagged)
 {
-    List* target = list(listId);
-    if (!target || section < 0 || size_t(section) >= target->sections.size())
-        return;
-    auto& items = target->sections[size_t(section)].items;
-    if (item < 0 || size_t(item) >= items.size())
-        return;
-    items[size_t(item)].flagged = flagged;
+    if (Item* data = mutableItem(listId, section, item))
+        data->flagged = flagged;
 }
 
 void Store::setDue(const std::string& listId, int section, int item, const std::string& due)
 {
-    List* target = list(listId);
-    if (!target || section < 0 || size_t(section) >= target->sections.size())
+    if (Item* data = mutableItem(listId, section, item))
+        data->due = due;
+}
+
+void Store::setRepeat(const std::string& listId, int section, int item, Repeat repeat)
+{
+    Item* data = mutableItem(listId, section, item);
+    if (!data)
         return;
-    auto& items = target->sections[size_t(section)].items;
-    if (item < 0 || size_t(item) >= items.size())
-        return;
-    items[size_t(item)].due = due;
+    data->repeat = repeat;
+    // A rule counts from a date: without one the reminder is dated today, so
+    // the next turn is a real day rather than nothing.
+    if (repeat != Repeat::Never && data->due.empty())
+        data->due = today();
 }
 
 void Store::setAssignee(const std::string& listId, int section, int item, const std::string& name)
 {
-    List* target = list(listId);
-    if (!target || section < 0 || size_t(section) >= target->sections.size())
-        return;
-    auto& items = target->sections[size_t(section)].items;
-    if (item < 0 || size_t(item) >= items.size())
-        return;
-    items[size_t(item)].assignee = name;
+    if (Item* data = mutableItem(listId, section, item))
+        data->assignee = name;
 }
 
 void Store::removeItem(const std::string& listId, int section, int item)
@@ -523,6 +660,86 @@ void Store::removeSection(const std::string& listId, const std::string& name)
 
 std::string Store::isoDay(int daysAhead) { return isoTomorrow(daysAhead); }
 
+std::string Store::today() { return isoTomorrow(0); }
+
+std::string Store::addDays(const std::string& iso, int days)
+{
+    std::tm day{};
+    if (!parseIso(iso, day))
+        return {};
+    day.tm_mday += days;
+    return isoFrom(day);
+}
+
+int Store::daysBetween(const std::string& from, const std::string& to)
+{
+    std::tm start{};
+    std::tm end{};
+    if (!parseIso(from, start) || !parseIso(to, end))
+        return 0;
+    const std::time_t first = std::mktime(&start);
+    const std::time_t last = std::mktime(&end);
+    if (first == std::time_t(-1) || last == std::time_t(-1))
+        return 0;
+    const double days = double(last - first) / (60 * 60 * 24);
+    return int(std::llround(days));
+}
+
+std::string Store::nextOccurrence(const std::string& due, Repeat repeat, const std::string& day)
+{
+    if (repeat == Repeat::Never || due.empty())
+        return {};
+    std::tm base{};
+    if (!parseIso(due, base))
+        return {};
+    const std::string from = day.empty() ? today() : day;
+    // Still ahead of the day it is counted from: nothing has to move yet.
+    if (due > from)
+        return due;
+
+    switch (repeat) {
+    case Repeat::Daily:
+        return addDays(from, 1);
+    case Repeat::Weekdays: {
+        std::string next = addDays(from, 1);
+        // A weekday rule skips the weekend: from Friday it lands on Monday.
+        for (int guard = 0; guard < 7 && weekDay(next) > 5; ++guard)
+            next = addDays(next, 1);
+        return next;
+    }
+    case Repeat::Weekly: {
+        // On the reminder's own weekday, a week at a time, even when several
+        // turns were missed at once.
+        std::string next = due;
+        for (int guard = 0; guard < 600 && next <= from; ++guard)
+            next = addDays(next, 7);
+        return next > from ? next : std::string();
+    }
+    case Repeat::Monthly:
+    case Repeat::Yearly: {
+        const int months = repeat == Repeat::Yearly ? 12 : 1;
+        const int year = base.tm_year + 1900;
+        const int month = base.tm_mon + 1;
+        const int dayOfMonth = base.tm_mday;
+        const int start = year * 12 + (month - 1);
+        for (int step = months; step <= 1200; step += months) {
+            const int index = start + step;
+            const int targetYear = index / 12;
+            const int targetMonth = index % 12 + 1;
+            // The 31st of a month that is shorter falls on its last day.
+            const std::string candidate = isoOf(targetYear, targetMonth,
+                                                std::min(dayOfMonth, daysInMonth(targetYear, targetMonth)));
+            if (candidate > from)
+                return candidate;
+        }
+        return {};
+    }
+    case Repeat::Never:
+        break;
+    }
+    return {};
+}
+
 std::string Store::path()
 {
     const char* data = std::getenv("XDG_DATA_HOME");
@@ -566,6 +783,7 @@ Store Store::fromJson(const std::string& text)
                 item.flagged = itemValue["flagged"].toBool();
                 item.assignee = itemValue["assignee"].toString();
                 item.due = itemValue["due"].toString();
+                item.repeat = repeatOf(itemValue["repeat"].toString());
                 if (!item.title.empty())
                     section.items.push_back(std::move(item));
             }
@@ -601,6 +819,8 @@ std::string Store::toJson(bool indented) const
                     itemValue.insert("assignee", item.assignee);
                 if (!item.due.empty())
                     itemValue.insert("due", item.due);
+                if (item.repeat != Repeat::Never)
+                    itemValue.insert("repeat", std::string(repeatToken(item.repeat)));
                 items.append(std::move(itemValue));
             }
             sectionValue.insert("items", std::move(items));

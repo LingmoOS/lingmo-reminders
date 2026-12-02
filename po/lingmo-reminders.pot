@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lingmo-reminders\n"
 "Report-Msgid-Bugs-To: https://github.com/LingmoOS\n"
-"POT-Creation-Date: 2026-12-03 03:35+0800\n"
+"POT-Creation-Date: 2026-12-03 03:56+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -11,9 +11,66 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/reminderswindow.cpp
+#: src/duetext.cpp src/reminderswindow.cpp
 msgid "Today"
+msgstr ""
+
+#: src/duetext.cpp
+msgid "Tomorrow"
+msgstr ""
+
+#: src/duetext.cpp
+msgid "Yesterday"
+msgstr ""
+
+#. TRANSLATORS: how long a reminder has been waiting, such as "3 days late".
+#: src/duetext.cpp
+#, python-brace-format
+msgid "{n} day late"
+msgid_plural "{n} days late"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/duetext.cpp
+msgid "Every Day"
+msgstr ""
+
+#: src/duetext.cpp
+msgid "Every Weekday"
+msgstr ""
+
+#: src/duetext.cpp
+msgid "Every Week"
+msgstr ""
+
+#: src/duetext.cpp
+msgid "Every Month"
+msgstr ""
+
+#: src/duetext.cpp
+msgid "Every Year"
+msgstr ""
+
+#: src/duetext.cpp
+msgid "Never"
+msgstr ""
+
+#: src/noticeservice.cpp
+msgid "Complete"
+msgstr ""
+
+#. TRANSLATORS: a notification button that puts a reminder off for a while.
+#: src/noticeservice.cpp
+#, python-brace-format
+msgid "Snooze {n} Minute"
+msgid_plural "Snooze {n} Minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/noticeservice.cpp src/reminderswindow.cpp lingmo-reminders.desktop
+msgid "Reminders"
 msgstr ""
 
 #: src/reminderswindow.cpp
@@ -127,6 +184,10 @@ msgid "No Due Date"
 msgstr ""
 
 #: src/reminderswindow.cpp
+msgid "Repeat"
+msgstr ""
+
+#: src/reminderswindow.cpp
 msgid "Assign to"
 msgstr ""
 
@@ -148,10 +209,6 @@ msgstr ""
 
 #: src/reminderswindow.cpp
 msgid "Delete Section"
-msgstr ""
-
-#: src/reminderswindow.cpp lingmo-reminders.desktop
-msgid "Reminders"
 msgstr ""
 
 #: src/reminderswindow.cpp
@@ -194,10 +251,23 @@ msgstr ""
 msgid "By Due Date"
 msgstr ""
 
+#: src/reminderswindow.cpp
+#, python-brace-format
+msgid "{n} open"
+msgstr ""
+
 #: lingmo-reminders.desktop
 msgid "Task List"
 msgstr ""
 
 #: lingmo-reminders.desktop
 msgid "Keep track of what is left to do"
+msgstr ""
+
+#: lingmo-reminders-background.desktop
+msgid "Reminders Watcher"
+msgstr ""
+
+#: lingmo-reminders-background.desktop
+msgid "Announce the reminders that come due"
 msgstr ""

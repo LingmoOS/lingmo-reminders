@@ -12,6 +12,7 @@
 #include "ui/application.h"
 #include "ui/keys.h"
 #include "base/i18n.h"
+#include "base/locale.h"
 #include "ui/test_input.h"
 #include "ui/view.h"
 #include "ui/theme.h"
@@ -28,15 +29,22 @@ int main(int argc, char** argv)
     std::filesystem::remove_all(data, error);
     setenv("XDG_DATA_HOME", data.c_str(), 1);
 
+    // The reference shots are in English whatever the session language is: a
+    // preview that changed with the machine it ran on would be no reference.
+    // The application follows the session language once it runs, so the
+    // language is set before it starts rather than after.
+    setenv("LANGUAGE", "C", 1);
+    setenv("LANG", "C", 1);
+    setenv("LC_ALL", "C", 1);
+    setlocale(LC_ALL, "C");
+
     Lingmo::ui::Application app(argc, argv, Lingmo::ui::Application::Platform::Headless);
     // The catalog the build wrote, not an installed one: the test must not need
     // the package to be installed first.
     Lingmo::I18n::setDomain("lingmo-reminders");
     bindtextdomain("lingmo-reminders", REMINDERS_LOCALE_DIR);
-    // The reference shots are in English whatever the session language is: a
-    // preview that changed with the machine it ran on would be no reference.
-    setenv("LANGUAGE", "C", 1);
-    setlocale(LC_ALL, "C");
+    // Dates read from the locale the process read before the one above.
+    Lingmo::base::Locale::reloadSystem();
 
     for (bool dark : {false, true}) {
         Lingmo::ui::Theme::setCurrent(dark ? Lingmo::ui::Theme::dark() : Lingmo::ui::Theme::light());
@@ -151,29 +159,56 @@ int main(int argc, char** argv)
                     return 2;
             }
             Lingmo::ui::TestInput::setGlassAvailable(false);
-
-            // And the same page in Chinese, from the catalog the build made:
-            // proof that the strings really are looked up, not just marked. A
-            // machine without the locale skips it, since the catalogs
-            // themselves are checked by the translations test.
-            setenv("LANGUAGE", "zh_CN", 1);
-            if (setlocale(LC_ALL, "zh_CN.UTF-8")) {
-                if (std::string(Lingmo::I18n::tr("Today")) != "今天"
-                    || std::string(Lingmo::I18n::tr("Search")) != "搜索")
-                    return 7;
-                Reminders::RemindersWindow localized;
-                localized.selectList("groceries");
-                localized.window().setScale(1.0);
-                localized.show();
-                if (!localized.window().grab().savePng(
-                        std::string(argv[1]) + "/reminders-zh_CN.png"))
-                    return 2;
-                unsetenv("LANGUAGE");
-                setlocale(LC_ALL, "C");
-            } else {
-                unsetenv("LANGUAGE");
-            }
         }
+    }
+
+    // A repeating reminder ticked off moves to its next turn instead of
+    // finishing: the row keeps its place, dated again, its circle still empty.
+    Lingmo::ui::Theme::setCurrent(Lingmo::ui::Theme::light());
+    {
+        Reminders::RemindersWindow window;
+        window.selectList("reminders");
+        window.window().setScale(1.0);
+        window.show();
+        window.window().grab();
+        const Reminders::Item before = window.store().list("reminders")->sections[0].items[0];
+        if (before.repeat == Reminders::Repeat::Never || before.due.empty())
+            return 9;
+        window.toggleItem("reminders", 0, 0);
+        const Reminders::Item& after = window.store().list("reminders")->sections[0].items[0];
+        if (after.done || after.due == before.due || after.title != before.title)
+            return 9;
+        window.refresh();
+        if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-repeat.png"))
+            return 2;
+    }
+
+    // And the same page in Chinese, from the catalog the build made: proof that
+    // the strings really are looked up, not just marked. A machine without the
+    // locale skips it, since the catalogs themselves are checked by the
+    // translations test. It comes last because a catalog is read once per
+    // process: a window opened after this one would be Chinese too.
+    setenv("LANGUAGE", "zh_CN", 1);
+    if (setlocale(LC_ALL, "zh_CN.UTF-8")) {
+        // The dates are written in the session language too, so the shot is
+        // not Chinese around English month names. The locale is read from the
+        // environment rather than from setlocale(), so both are set.
+        setenv("LC_ALL", "zh_CN.UTF-8", 1);
+        Lingmo::base::Locale::reloadSystem();
+        if (std::string(Lingmo::I18n::tr("Today")) != "今天"
+            || std::string(Lingmo::I18n::tr("Search")) != "搜索")
+            return 7;
+        Reminders::RemindersWindow localized;
+        localized.selectList("groceries");
+        localized.window().setScale(1.0);
+        localized.show();
+        if (!localized.window().grab().savePng(std::string(argv[1]) + "/reminders-zh_CN.png"))
+            return 2;
+        unsetenv("LANGUAGE");
+        setenv("LC_ALL", "C", 1);
+        Lingmo::base::Locale::reloadSystem();
+    } else {
+        unsetenv("LANGUAGE");
     }
     return 0;
 }

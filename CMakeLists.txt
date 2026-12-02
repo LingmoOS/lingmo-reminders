@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-project(lingmo-reminders VERSION 1.0.0 LANGUAGES CXX)
+project(lingmo-reminders VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,13 +15,16 @@ include(CTest)
 find_package(LingmoSDK REQUIRED)
 
 add_library(reminders-core STATIC
+    src/notice.cpp
     src/reminderstore.cpp
 )
 target_include_directories(reminders-core PUBLIC src)
 target_link_libraries(reminders-core PUBLIC Lingmo::SDKBase)
 
 add_library(reminders-ui STATIC
+    src/duetext.cpp
     src/glyphs.cpp
+    src/noticeservice.cpp
     src/reminderswindow.cpp
 )
 target_include_directories(reminders-ui PUBLIC src)
@@ -30,12 +33,17 @@ target_link_libraries(reminders-ui PUBLIC reminders-core Lingmo::SDK)
 add_executable(${PROJECT_NAME} src/main.cpp)
 target_compile_definitions(${PROJECT_NAME} PRIVATE REMINDERS_VERSION="${PROJECT_VERSION}")
 target_link_libraries(${PROJECT_NAME} PRIVATE reminders-ui)
-lingmo_add_translations(${PROJECT_NAME} SOURCES src DESKTOP_FILES lingmo-reminders.desktop)
+lingmo_add_translations(${PROJECT_NAME} SOURCES src
+    DESKTOP_FILES lingmo-reminders.desktop lingmo-reminders-background.desktop)
 
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 # The one the translations were merged into, not the template beside it.
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/lingmo-reminders.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+# The windowless copy, started with the session: it is what makes a reminder
+# arrive when the app has never been opened.
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/lingmo-reminders-background.desktop
+        DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/autostart)
 
 if(BUILD_TESTING)
     find_package(GTest REQUIRED)

@@ -19,6 +19,7 @@ class Root;
 class SidebarView;
 class DetailView;
 class HeaderBar;
+class NoticeService;
 
 // The reminder lists and their items, in one window: the smart cards and the
 // lists down the side, the chosen list's sections on the right.
@@ -63,6 +64,7 @@ public:
     void toggleItem(const std::string& listId, int section, int item);
     void toggleFlag(const std::string& listId, int section, int item);
     void setDue(const std::string& listId, int section, int item, const std::string& due);
+    void setRepeat(const std::string& listId, int section, int item, Repeat repeat);
     void assignItem(const std::string& listId, int section, int item, const std::string& name);
     void addItem(const std::string& listId, const std::string& section);
     // The plus in the toolbar: a new reminder in what the page shows.
@@ -103,8 +105,13 @@ private:
     friend class SidebarView;
     friend class DetailView;
 
+    // Announcing what comes due, unless the background copy of the app is
+    // already doing it.
+    void startNotices();
+
     std::unique_ptr<Lingmo::ui::Window> m_window;
     std::unique_ptr<Store> m_store;
+    std::unique_ptr<NoticeService> m_notices;
     Root* m_root = nullptr;
     SidebarView* m_sidebar = nullptr;
     DetailView* m_detail = nullptr;

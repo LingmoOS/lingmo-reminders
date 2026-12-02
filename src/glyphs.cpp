@@ -323,6 +323,20 @@ void rowsGlyph(Sketch& s, const Color& c)
     s.rect(6.2, 2.4, 11.6, 3.6, 1.2, c);
 }
 
+// The mark a reminder that comes back round carries: a ring with a gap at the
+// top and an arrow head closing it.
+void repeatGlyph(Sketch& s, const Color& c)
+{
+    s.start(8.4, 4.9);
+    s.curveTo(5.0, 6.2, 3.3, 9.8, 4.2, 13.6);
+    s.curveTo(5.1, 17.8, 9.2, 20.4, 13.5, 19.5);
+    s.curveTo(17.4, 18.7, 19.8, 15.2, 19.5, 11.2);
+    s.curveTo(19.3, 8.4, 17.9, 6.1, 15.8, 4.7);
+    s.stroke(c);
+    // The head sits in the gap, turned the way the ring turns.
+    s.polygon({{13.3, 2.2}, {13.3, 6.2}, {17.8, 4.2}}, c);
+}
+
 } // namespace
 
 void draw(Painter& painter, const std::string& name, const RectF& box, const Color& color,
@@ -378,6 +392,8 @@ void draw(Painter& painter, const std::string& name, const RectF& box, const Col
         sidebarGlyph(sketch, color);
     } else if (name == "rows") {
         rowsGlyph(sketch, color);
+    } else if (name == "repeat") {
+        repeatGlyph(sketch, color);
     }
 }
 

@@ -8,6 +8,22 @@
 
 namespace Reminders {
 
+// How a reminder comes back. Ticking a repeating reminder off does not finish
+// it: its date moves on to the next turn, so the same reminder is there again.
+enum class Repeat {
+    Never,
+    Daily,
+    Weekdays,
+    Weekly,
+    Monthly,
+    Yearly,
+};
+
+// The token the store keeps for a rule: "", "daily", "weekdays", "weekly",
+// "monthly" or "yearly". An unknown token is a reminder that does not repeat.
+Repeat repeatOf(const std::string& token);
+const char* repeatToken(Repeat repeat);
+
 // One thing to do. A reminder belongs to a section of a list; the smart lists
 // at the top of the sidebar are views over every item, not containers of their
 // own.
@@ -20,6 +36,7 @@ struct Item {
     std::string assignee;
     // An ISO date, empty when the reminder has none.
     std::string due;
+    Repeat repeat = Repeat::Never;
 };
 
 struct Section {
@@ -90,9 +107,14 @@ public:
     std::vector<Entry> entries(Smart smart) const;
 
     void setDone(const std::string& listId, int section, int item, bool done);
+    // Ticks a reminder off. A repeating one instead moves to its next turn and
+    // stays open; true when it did.
+    bool tick(const std::string& listId, int section, int item);
     void setFlagged(const std::string& listId, int section, int item, bool flagged);
     // An empty due date takes the reminder off the schedule.
     void setDue(const std::string& listId, int section, int item, const std::string& due);
+    // A rule needs a date to count from: one without a date is given today.
+    void setRepeat(const std::string& listId, int section, int item, Repeat repeat);
     // An empty name leaves the reminder unassigned.
     void setAssignee(const std::string& listId, int section, int item, const std::string& name);
     void removeItem(const std::string& listId, int section, int item);
@@ -118,6 +140,17 @@ public:
 
     // Today plus `daysAhead`, as "YYYY-MM-DD".
     static std::string isoDay(int daysAhead);
+    // The day the app counts as today, "YYYY-MM-DD".
+    static std::string today();
+    // A date moved by whole days, "YYYY-MM-DD"; empty when it is not a date.
+    static std::string addDays(const std::string& iso, int days);
+    // Whole days from one date to another, negative when the second is
+    // earlier; 0 when either is not a date.
+    static int daysBetween(const std::string& from, const std::string& to);
+    // The first turn of the rule after `day`. The reminder's own date when it
+    // is still ahead, since nothing has to move; empty without a rule.
+    static std::string nextOccurrence(const std::string& due, Repeat repeat,
+                                      const std::string& day);
 
     // The view's own settings, kept beside the reminders: how the page is
     // ordered and whether finished ones are left out.
@@ -133,6 +166,9 @@ public:
     static std::string path();
 
 private:
+    // The reminder itself, bounds checked, for the setters above.
+    Item* mutableItem(const std::string& listId, int section, int item);
+
     std::vector<List> m_lists;
     int m_sortOrder = 0;
     bool m_hideCompleted = false;
