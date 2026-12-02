@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <clocale>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -85,6 +86,9 @@ int main(int argc, char** argv)
         if (!groceries || groceries->sections.empty() || groceries->sections[0].items.empty()
             || !groceries->sections[0].items[0].done)
             return 3;
+        // The pointer leaves the row, so the shot shows the page rather than
+        // the button being under the mouse.
+        Lingmo::ui::TestInput::leavePointer(window.window());
         window.store().setDone("groceries", 1, 0, true);
         window.refresh();
         if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-" + suffix + "-done.png"))
@@ -97,6 +101,57 @@ int main(int argc, char** argv)
                 return 2;
             window.selectList("groceries");
             window.refresh();
+
+            // The sidebar drags narrower until the cards are one across, which
+            // is as narrow as it goes.
+            window.setSidebarWidth(Reminders::RemindersWindow::kSidebarMinWidth);
+            if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-narrow.png"))
+                return 2;
+            window.setSidebarWidth(Reminders::RemindersWindow::kSidebarDefaultWidth);
+            window.refresh();
+
+            // The splitter follows the pointer, and stops at the narrowest the
+            // sidebar goes however far it is pulled.
+            window.window().grab();
+            const double start = window.sidebarWidth();
+            const auto at = [](double x) { return Lingmo::ui::PointF{x, 400}; };
+            Lingmo::ui::TestInput::press(window.window(), at(start));
+            Lingmo::ui::TestInput::movePointer(window.window(), at(start - 40));
+            Lingmo::ui::TestInput::release(window.window(), at(start - 40));
+            if (std::abs(window.sidebarWidth() - (start - 40)) > 1.5)
+                return 10;
+            // The splitter sits where the last drag left it once the page has
+            // laid out again.
+            window.window().grab();
+            Lingmo::ui::TestInput::press(window.window(), at(window.sidebarWidth()));
+            Lingmo::ui::TestInput::movePointer(window.window(), at(20));
+            Lingmo::ui::TestInput::release(window.window(), at(20));
+            if (std::abs(window.sidebarWidth() - Reminders::RemindersWindow::kSidebarMinWidth) > 1.5)
+                return 10;
+            // Back to where the reference shots expect it, in memory and in the
+            // store the next window reads.
+            window.setSidebarWidth(Reminders::RemindersWindow::kSidebarDefaultWidth);
+            window.saveSidebarWidth();
+            window.refresh();
+
+            // A section folds away when its title is pressed, and the page
+            // closes up over it; pressing again brings it back.
+            window.window().grab();
+            Lingmo::ui::View* section = findRow(window.window().contentView(), "section", findRow);
+            if (!section)
+                return 11;
+            const double openHeight = section->geometry().height;
+            Lingmo::ui::TestInput::click(window.window(), section->mapToWindow({60, 12}));
+            // Laying out is what a frame does.
+            window.window().grab();
+            if (section->geometry().height >= openHeight - 100)
+                return 11;
+            // Somewhere else on the title, or the two presses would be a
+            // double click, which renames instead of unfolding.
+            Lingmo::ui::TestInput::click(window.window(), section->mapToWindow({140, 22}));
+            window.window().grab();
+            if (std::abs(section->geometry().height - openHeight) > 1.5)
+                return 11;
 
             // The search filters the page as it is typed.
             window.setSearch("mil");

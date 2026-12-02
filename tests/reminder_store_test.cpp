@@ -239,14 +239,19 @@ TEST(ReminderStore, TheViewSettingsTravelWithTheReminders)
     Store store = Store::sample();
     EXPECT_EQ(0, store.sortOrder());
     EXPECT_FALSE(store.hideCompleted());
+    EXPECT_EQ(0, store.sidebarWidth());
     store.setSortOrder(2);
     store.setHideCompleted(true);
+    store.setSidebarWidth(311);
 
     const Store read = Store::fromJson(store.toJson());
     EXPECT_EQ(2, read.sortOrder());
     EXPECT_TRUE(read.hideCompleted());
+    EXPECT_EQ(311, read.sidebarWidth());
     // An order out of range falls back to the manual one.
     EXPECT_EQ(0, Store::fromJson(R"({"lists":[],"settings":{"sortOrder":9}})").sortOrder());
+    // So does a width that is not one.
+    EXPECT_EQ(0, Store::fromJson(R"({"lists":[],"settings":{"sidebarWidth":-40}})").sidebarWidth());
 }
 
 TEST(ReminderStore, BrokenJsonLeavesAnEmptyStore)

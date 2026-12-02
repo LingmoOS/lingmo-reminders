@@ -158,6 +158,9 @@ public:
     void setSortOrder(int order) { m_sortOrder = order; }
     bool hideCompleted() const { return m_hideCompleted; }
     void setHideCompleted(bool hide) { m_hideCompleted = hide; }
+    // How wide the sidebar was left; 0 for the width the page starts at.
+    int sidebarWidth() const { return m_sidebarWidth; }
+    void setSidebarWidth(int width) { m_sidebarWidth = width; }
 
     std::string toJson(bool indented = true) const;
     // Writes to the data directory; false when it could not.
@@ -172,6 +175,7 @@ private:
     std::vector<List> m_lists;
     int m_sortOrder = 0;
     bool m_hideCompleted = false;
+    int m_sidebarWidth = 0;
     bool m_persistent = false;
 };
 

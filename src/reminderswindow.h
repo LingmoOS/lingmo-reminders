@@ -60,6 +60,16 @@ public:
     Sort sort() const { return m_sort; }
     void setSort(Sort sort);
 
+    // The sidebar's width, in logical pixels, as the splitter left it. The
+    // narrowest it goes is one card across, which is where the cards stop
+    // being a grid.
+    double sidebarWidth() const;
+    // Clamped to what the window has room for; the store keeps the choice.
+    void setSidebarWidth(double width);
+    void saveSidebarWidth();
+    static constexpr double kSidebarMinWidth = 180;
+    static constexpr double kSidebarDefaultWidth = 392;
+
     // Edits the store, then refreshes both panes.
     void toggleItem(const std::string& listId, int section, int item);
     void toggleFlag(const std::string& listId, int section, int item);
@@ -123,6 +133,7 @@ private:
     std::string m_search;
     bool m_hideCompleted = false;
     Sort m_sort = Sort::Manual;
+    double m_sidebarWidth = kSidebarDefaultWidth;
 };
 
 } // namespace Reminders

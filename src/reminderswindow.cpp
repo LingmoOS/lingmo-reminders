@@ -17,15 +17,18 @@
 #include "duetext.h"
 #include "glyphs.h"
 #include "noticeservice.h"
+#include "ui/animation.h"
 #include "ui/application.h"
 #include "ui/clipboard.h"
 #include "ui/dialog_window.h"
 #include "ui/keys.h"
 #include "ui/label.h"
 #include "ui/menu.h"
+#include "ui/motion.h"
 #include "ui/painter.h"
 #include "ui/path.h"
 #include "ui/scroll_view.h"
+#include "ui/sidebar.h"
 #include "ui/text_field.h"
 #include "ui/theme.h"
 #include "ui/view.h"
@@ -47,18 +50,53 @@ using I18n::tr;
 using I18n::trNoop;
 
 constexpr double kHeaderHeight = 46;
-constexpr double kSidebarWidth = 392;
+constexpr double kSidebarWidth = RemindersWindow::kSidebarDefaultWidth;
 constexpr double kMargin = 16;
 constexpr double kCardGap = 12;
 constexpr double kCardHeight = 92;
 constexpr double kCardRadius = 12;
-constexpr double kListRowHeight = 44;
+// The narrowest a card can be and still read: below two of these the grid is
+// one column, which is also the narrowest the sidebar goes.
+constexpr double kCardMinWidth = 148;
+constexpr double kListRowHeight = 40;
+constexpr double kListRowGap = 2;
 constexpr double kRowHeight = 42;
 constexpr double kSectionHeader = 34;
 constexpr double kPageMargin = 28;
+// The splitter's hit area, wider than the line it draws.
+constexpr double kSplitterWidth = 11;
 
 // The blue a selected list sits in, as the reference does.
 const Color kSelection = Color::rgb(0x2F8BF5);
+
+// Whether this session can show a spring at all. The preview and the tests
+// draw one frame and look at it, so a value caught half way would be no
+// reference: there the value jumps to where it is going.
+bool animates()
+{
+    auto* app = ui::Application::instance();
+    return app && app->platform() == ui::Application::Platform::Wayland;
+}
+
+// Moves a value towards `to` on a spring, handing every step to `apply`. With
+// nowhere to show the movement the last step is the only one.
+void springTo(ui::View* view, std::unique_ptr<ui::Animation>& animation, double from, double to,
+              ui::Motion::Spring spring, std::function<void(double)> apply)
+{
+    if (!view->window() || !animates()) {
+        apply(to);
+        return;
+    }
+    if (!animation) {
+        animation = std::make_unique<ui::Animation>(view->window());
+        animation->setSpring(spring);
+    }
+    animation->stop();
+    animation->onUpdate = [from, to, apply = std::move(apply)](double value) {
+        apply(from + (to - from) * value);
+    };
+    animation->start();
+}
 
 Color fromHex(const std::string& hex, Color fallback)
 {
@@ -72,6 +110,39 @@ Color fromHex(const std::string& hex, Color fallback)
 }
 
 Color listColor(const List& list) { return fromHex(list.color, kSelection); }
+
+Color mixColour(const Color& from, const Color& to, double t)
+{
+    const auto channel = [t](uint8_t a, uint8_t b) {
+        return uint8_t(std::lround(double(a) + (double(b) - double(a)) * t));
+    };
+    return {channel(from.r, to.r), channel(from.g, to.g), channel(from.b, to.b),
+            channel(from.a, to.a)};
+}
+
+// The icon the system's theme has for a list. The lists keep the handful of
+// names the app started with, so a sidebar row drawn by the toolkit still
+// says what each list is about.
+const char* themeIconFor(const std::string& glyph)
+{
+    if (glyph == "heart")
+        return "emblem-favorite-symbolic";
+    if (glyph == "star")
+        return "starred-symbolic";
+    if (glyph == "tent")
+        return "accessories-character-map-symbolic";
+    if (glyph == "pizza")
+        return "shopping-cart-symbolic";
+    if (glyph == "book")
+        return "addressbook-symbolic";
+    if (glyph == "sun")
+        return "weather-clear-symbolic";
+    if (glyph == "bubble")
+        return "view-grid-symbolic";
+    if (glyph == "people")
+        return "system-users-symbolic";
+    return "view-list-symbolic";
+}
 
 // The people a reminder can be given to: the accounts on this machine.
 std::vector<std::string> localPeople()
@@ -246,12 +317,21 @@ protected:
     void paint(Painter& painter) override
     {
         const RectF rect = localRect();
-        const Color top = m_color.lighter(1.0 + (isHovered() ? 0.12 : 0.07));
+        // The card lifts towards the pointer: its colour brightens on a spring
+        // instead of switching as the pointer crosses the edge.
+        const Color top = m_color.lighter(1.0 + 0.07 + 0.05 * m_hover);
         painter.fillRoundedRect(rect, kCardRadius, ui::LinearGradient::vertical(rect, top, m_color));
         glyphs::draw(painter, smartInfo(m_smart).glyph, {kMargin, 12, 21, 21},
                      Color{255, 255, 255, 245}, 1.8);
     }
-    void hoverChanged() override { requestPaint(); }
+    void hoverChanged() override
+    {
+        springTo(this, m_hoverAnimation, m_hover, isHovered() ? 1.0 : 0.0, ui::Motion::state(),
+                 [this](double value) {
+                     m_hover = value;
+                     requestPaint();
+                 });
+    }
     void pointerRelease(const ui::PointerEvent& event) override
     {
         if (localRect().contains(event.position) && onClicked)
@@ -261,54 +341,72 @@ protected:
 private:
     Smart m_smart;
     Color m_color;
+    double m_hover = 0;
+    std::unique_ptr<ui::Animation> m_hoverAnimation;
     Label* m_count = nullptr;
     Label* m_name = nullptr;
 };
 
-// A list in the sidebar: its coloured tile and glyph, its name, its count.
-class ListRow : public ui::View
+// A list in the sidebar: the toolkit's own sidebar row — its plate, its hover,
+// its focus ring, its keyboard — carrying the list's count on the right and
+// its name open for renaming.
+class ListRow : public ui::SidebarItem
 {
 public:
     ListRow(const List& list, int count, bool current, bool shared)
-        : m_id(list.id)
+        : ui::SidebarItem(list.id, std::string(), themeIconFor(list.icon))
         , m_nameText(list.name)
-        , m_color(listColor(list))
-        , m_glyph(list.icon)
-        , m_current(current)
-        , m_shared(shared)
+        , m_selected(current ? 1.0 : 0.0)
     {
         setName("list-row");
-        setTracksHover(true);
-        const Color ink = current ? Color{255, 255, 255, 255} : ui::Theme::current().text;
+        // A tile behind every row would be nine accents down the side; the
+        // bare icon is what the system's own sidebars show.
+        setIconBackgroundVisible(false);
+        setToolTip(list.name);
+
+        const auto& theme = ui::Theme::current();
         m_name = addChild<Label>(list.name);
-        m_name->setFontSize(14.5);
+        m_name->setFontSize(theme.fontSize());
         m_name->setElide(Label::Elide::Right);
         m_name->setVerticallyCentered(true);
-        m_name->setColor(ui::ColorRecipe{ink});
         m_count = addChild<Label>(std::to_string(count));
-        m_count->setFontSize(13.5);
+        m_count->setFontSize(theme.fontSize() - 1);
         m_count->setTextAlignment(Label::TextAlignment::Right);
         m_count->setVerticallyCentered(true);
-        m_count->setColor(ui::ColorRecipe{current ? Color{255, 255, 255, 215}
-                                                 : ui::Theme::current().text.withAlpha(0.42)});
-        // Double-clicking the name renames the list in place.
+        m_shared = shared;
+        applySelection(m_selected);
+
         m_editor = addChild<ui::TextField>();
         m_editor->setFrameVisible(false);
-        m_editor->setFontSize(14.5);
+        m_editor->setFontSize(theme.fontSize());
         m_editor->setTextMargins(0, 0);
         m_editor->setVisible(false);
         m_editor->onAccepted = [this] { commitRename(); };
         m_editor->onEditingFinished = [this] { commitRename(); };
+
+        if (current)
+            ui::SidebarItem::setCurrent(true);
     }
-    std::function<void()> onClicked;
+
+    // The toolkit selects instantly; the row's own ink follows on a spring, so
+    // the name does not blink white while the plate arrives.
+    void setCurrent(bool current)
+    {
+        const bool changed = isCurrent() != current;
+        ui::SidebarItem::setCurrent(current);
+        if (!changed) {
+            applySelection(m_selected);
+            return;
+        }
+        springTo(this, m_selection, m_selected, current ? 1.0 : 0.0, ui::Motion::state(),
+                 [this](double value) { applySelection(value); });
+    }
+
     // Called with the typed name once the editor closes on a change.
     std::function<void(const std::string&)> onRename;
-    // Pressed with the right button: the caller places its own menu.
-    std::function<void(ui::PointF)> onContextMenu;
     bool acceptsPointer() const override { return true; }
     SizeF sizeHint() const override { return {0, kListRowHeight}; }
 
-    const std::string& listId() const { return m_id; }
     const std::string& listName() const { return m_nameText; }
 
     void beginRename()
@@ -327,49 +425,47 @@ public:
 protected:
     void layout() override
     {
+        ui::SidebarItem::layout();
         const RectF rect = localRect();
-        m_name->setGeometry({52, 0, std::max(0.0, rect.width - 52 - 64), rect.height});
-        m_count->setGeometry({rect.width - 54, 0, 40, rect.height});
-        m_editor->setGeometry({50, (rect.height - 26) / 2, std::max(0.0, rect.width - 50 - 56), 26});
+        const double countWidth = 34;
+        m_name->setGeometry({40, 0, std::max(0.0, rect.width - 40 - countWidth - 6), rect.height});
+        m_count->setGeometry({rect.width - countWidth - 8, 0, countWidth, rect.height});
+        m_editor->setGeometry({38, (rect.height - 26) / 2,
+                               std::max(0.0, rect.width - 38 - countWidth - 10), 26});
     }
     void paint(Painter& painter) override
     {
-        const auto& theme = ui::Theme::current();
-        const RectF rect = localRect();
-        if (m_current)
-            painter.fillRoundedRect(rect, 8, kSelection);
-        else if (isHovered())
-            painter.fillRoundedRect(rect, 8, theme.text.withAlpha(0.05));
-        const double tile = 26;
-        const RectF disc {12, (rect.height - tile) / 2, tile, tile};
-        painter.fillEllipse(disc, m_color);
-        glyphs::draw(painter, m_glyph, {disc.x + 4, disc.y + 4, tile - 8, tile - 8},
-                     Color{255, 255, 255, 250}, 1.5);
+        ui::SidebarItem::paint(painter);
         if (m_shared) {
-            const Color ink = m_current ? Color{255, 255, 255, 205} : theme.text.withAlpha(0.38);
-            glyphs::draw(painter, "person", {rect.width - 78, (rect.height - 12) / 2, 12, 12}, ink, 1.3);
+            const auto& theme = ui::Theme::current();
+            const Color ink = mixColour(theme.text.withAlpha(0.38), theme.highlightedText.withAlpha(0.8),
+                                        m_selected);
+            glyphs::draw(painter, "person", {localRect().width - 70, (localRect().height - 12) / 2, 12, 12},
+                         ink, 1.3);
         }
     }
-    void hoverChanged() override { requestPaint(); }
+    // A double click on the name renames the list in place; a single one
+    // selects it, which the row already does.
     void pointerPress(const ui::PointerEvent& event) override
     {
-        if (event.button == ui::MouseButton::Right)
-            return;
-        if (event.clickCount >= 2) {
+        if (event.button == ui::MouseButton::Left && event.clickCount >= 2) {
             beginRename();
             return;
         }
-        if (localRect().contains(event.position) && onClicked)
-            onClicked();
-    }
-    void pointerRelease(const ui::PointerEvent& event) override
-    {
-        if (event.button == ui::MouseButton::Right && localRect().contains(event.position)
-            && onContextMenu)
-            onContextMenu(event.position);
+        ui::SidebarItem::pointerPress(event);
     }
 
 private:
+    void applySelection(double value)
+    {
+        m_selected = value;
+        const auto& theme = ui::Theme::current();
+        m_name->setColor(ui::ColorRecipe{mixColour(theme.text, theme.highlightedText, value)});
+        m_count->setColor(ui::ColorRecipe{mixColour(theme.text.withAlpha(0.42),
+                                                   theme.highlightedText.withAlpha(0.85), value)});
+        requestPaint();
+    }
+
     void commitRename()
     {
         if (!m_renaming)
@@ -382,17 +478,17 @@ private:
         if (value.empty() || value == m_nameText)
             return;
         m_nameText = value;
+        m_name->setText(value);
         if (onRename)
             onRename(value);
     }
 
-    std::string m_id;
     std::string m_nameText;
-    Color m_color;
-    std::string m_glyph;
-    bool m_current;
-    bool m_shared;
+    bool m_shared = false;
     bool m_renaming = false;
+    // 0 while another list is current, 1 while this one is.
+    double m_selected = 0;
+    std::unique_ptr<ui::Animation> m_selection;
     Label* m_name = nullptr;
     Label* m_count = nullptr;
     ui::TextField* m_editor = nullptr;
@@ -471,6 +567,10 @@ protected:
     {
         const auto& theme = ui::Theme::current();
         const RectF rect = localRect();
+        // A quiet plate under the row the pointer is on, arriving on a spring
+        // rather than blinking on.
+        if (m_hover > 0.002)
+            painter.fillRoundedRect(rect, 8, theme.text.withAlpha(0.045 * m_hover));
         const double side = 20;
         const RectF box {4, (rect.height - side) / 2, side, side};
         if (m_done) {
@@ -487,7 +587,14 @@ protected:
                          1.5);
         }
     }
-    void hoverChanged() override { requestPaint(); }
+    void hoverChanged() override
+    {
+        springTo(this, m_hoverAnimation, m_hover, isHovered() ? 1.0 : 0.0, ui::Motion::state(),
+                 [this](double value) {
+                     m_hover = value;
+                     requestPaint();
+                 });
+    }
     void pointerPress(const ui::PointerEvent& event) override
     {
         if (event.button == ui::MouseButton::Right)
@@ -553,6 +660,9 @@ private:
     bool m_repeats;
     bool m_late;
     double m_markX = 0;
+    // 0 with the pointer elsewhere, 1 on the row.
+    double m_hover = 0;
+    std::unique_ptr<ui::Animation> m_hoverAnimation;
     bool m_editing = false;
     std::string m_before;
     Label* m_text = nullptr;
@@ -578,8 +688,12 @@ public:
         , m_rows(std::move(rows))
         , m_collapsed(collapsed)
         , m_showHeader(showHeader)
+        , m_expand(collapsed ? 0.0 : 1.0)
     {
         setName("section");
+        // While the body grows and shrinks its rows are clipped to what is
+        // left of it, which also keeps them out of the pointer's way.
+        setClipsChildren(true);
         m_title = addChild<Label>(m_sectionName);
         m_title->setFontSize(18);
         m_title->setWeight(600);
@@ -604,7 +718,6 @@ public:
             };
             m_items.push_back(view);
         }
-        updateVisibility();
     }
 
     bool acceptsPointer() const override { return true; }
@@ -629,9 +742,9 @@ public:
     }
     double heightForWidth(double) const override
     {
-        if (m_collapsed && m_showHeader)
-            return kSectionHeader + 12;
-        return contentTop() + double(m_rows.size()) * kRowHeight + kRowHeight + 14;
+        const double open = contentTop() + double(m_rows.size()) * kRowHeight + kRowHeight + 14;
+        const double closed = m_showHeader ? kSectionHeader + 12 : 12;
+        return closed + (open - closed) * m_expand;
     }
 
 protected:
@@ -655,16 +768,15 @@ protected:
             painter.drawHorizontalLine(0, kSectionHeader + 4, rect.width, theme.text.withAlpha(0.09), 1);
             const double side = 16;
             const RectF chevron {rect.width - side - 2, 8, side, side};
-            if (m_collapsed) {
-                painter.save();
-                painter.rotate(180, {chevron.x + side / 2, chevron.y + side / 2});
-                glyphs::draw(painter, "chevron-down", chevron, theme.text.withAlpha(0.42), 1.8);
-                painter.restore();
-            } else {
-                glyphs::draw(painter, "chevron-down", chevron, theme.text.withAlpha(0.42), 1.8);
-            }
+            // The chevron turns as the body folds away, on the same spring.
+            const double turn = 180 * (1 - m_expand);
+            painter.save();
+            if (turn > 0.01)
+                painter.rotate(turn, {chevron.x + side / 2, chevron.y + side / 2});
+            glyphs::draw(painter, "chevron-down", chevron, theme.text.withAlpha(0.42), 1.8);
+            painter.restore();
         }
-        if (m_collapsed)
+        if (m_expand < 0.01)
             return;
         // The empty circle under the last row: add another reminder here.
         const double addTop = contentTop() + double(m_rows.size()) * kRowHeight;
@@ -686,11 +798,7 @@ protected:
                 beginRename();
                 return;
             }
-            m_collapsed = !m_collapsed;
-            updateVisibility();
-            requestLayout();
-            if (onCollapsed)
-                onCollapsed(m_collapsed);
+            setCollapsed(!m_collapsed);
             return;
         }
         const double addTop = contentTop() + double(m_rows.size()) * kRowHeight;
@@ -703,6 +811,24 @@ public:
 
 private:
     double contentTop() const { return m_showHeader ? kSectionHeader + 12 : 8; }
+
+    // Folds the body away or unfolds it: the block's height and the chevron
+    // both follow one spring, so the page below slides up as it closes.
+    void setCollapsed(bool collapsed)
+    {
+        if (m_collapsed == collapsed)
+            return;
+        m_collapsed = collapsed;
+        springTo(this, m_expandAnimation, m_expand, collapsed ? 0.0 : 1.0, ui::Motion::sheet(),
+                 [this](double value) {
+                     m_expand = value;
+                     if (ui::View* host = parent())
+                         host->requestLayout();
+                     requestPaint();
+                 });
+        if (onCollapsed)
+            onCollapsed(m_collapsed);
+    }
     void commitRename()
     {
         if (!m_renaming)
@@ -719,12 +845,6 @@ private:
             onRename(before, value);
     }
 
-    void updateVisibility()
-    {
-        for (ItemRow* item : m_items)
-            item->setVisible(!m_collapsed);
-    }
-
     RemindersWindow& m_owner;
     std::string m_listId;
     std::string m_sectionName;
@@ -732,6 +852,9 @@ private:
     std::vector<ItemRow*> m_items;
     bool m_collapsed;
     bool m_showHeader;
+    // 1 with the body open, 0 folded away, and the way between on a spring.
+    double m_expand = 1;
+    std::unique_ptr<ui::Animation> m_expandAnimation;
     bool m_renaming = false;
     Label* m_title = nullptr;
     ui::TextField* m_editor = nullptr;
@@ -781,7 +904,7 @@ public:
         for (const List& list : m_owner.store().lists()) {
             const bool current = m_owner.mode() == RemindersWindow::Mode::List && m_owner.listId() == list.id;
             auto* row = addChild<ListRow>(list, m_owner.store().open(list), current, isShared(list));
-            row->onClicked = [this, id = list.id] { m_owner.selectList(id); };
+            row->onActivated = [this, id = list.id] { m_owner.selectList(id); };
             row->onRename = [this, id = list.id](const std::string& name) { m_owner.renameList(id, name); };
             row->onContextMenu = [this, row](ui::PointF at) { showListMenu(row, at); };
             m_rows.push_back(row);
@@ -793,32 +916,56 @@ public:
     void beginRename(const std::string& id)
     {
         for (ListRow* row : m_rows) {
-            if (row->listId() == id) {
+            if (row->id() == id) {
                 row->beginRename();
                 return;
             }
         }
     }
 
-    double heightForWidth(double) const override { return contentHeight(); }
-    SizeF sizeHint() const override { return {kSidebarWidth, contentHeight()}; }
+    // Moves the highlight without rebuilding the rows: a row that is destroyed
+    // and made again cannot show the plate arriving, and selection is the one
+    // change the sidebar sees most often.
+    void syncSelection()
+    {
+        for (ListRow* row : m_rows) {
+            row->setCurrent(m_owner.mode() == RemindersWindow::Mode::List
+                            && m_owner.listId() == row->id());
+        }
+    }
+
+    double heightForWidth(double width) const override { return contentHeight(width); }
+    SizeF sizeHint() const override { return {kSidebarWidth, contentHeight(kSidebarWidth)}; }
+
+    // How many cards stand side by side at this width. One column is where the
+    // sidebar stops: a card narrower than the narrowest would not read.
+    static int columnsFor(double width)
+    {
+        const double room = width - 2 * kMargin;
+        return (room - kCardGap) / 2 >= kCardMinWidth ? 2 : 1;
+    }
 
 protected:
     void layout() override
     {
         const RectF rect = localRect();
-        const double column = (rect.width - 2 * kMargin - kCardGap) / 2;
+        const int columns = columnsFor(rect.width);
+        const int rows = m_cards.empty() ? 0 : (int(m_cards.size()) + columns - 1) / columns;
+        const double cardWidth = columns == 1
+            ? std::max(0.0, rect.width - 2 * kMargin)
+            : std::max(0.0, (rect.width - 2 * kMargin - kCardGap) / 2);
         double y = 10;
         if (!m_cards.empty()) {
             ui::View* grid = m_cards.front()->parent();
-            grid->setGeometry({kMargin, y, rect.width - 2 * kMargin, 3 * kCardHeight + 2 * kCardGap});
+            const double gridHeight = rows * kCardHeight + (rows - 1) * kCardGap;
+            grid->setGeometry({kMargin, y, std::max(0.0, rect.width - 2 * kMargin), gridHeight});
             for (size_t i = 0; i < m_cards.size(); ++i) {
-                const int columnIndex = int(i % 2);
-                const int rowIndex = int(i / 2);
-                m_cards[i]->setGeometry({columnIndex * (column + kCardGap),
-                                         rowIndex * (kCardHeight + kCardGap), column, kCardHeight});
+                const int column = int(i % size_t(columns));
+                const int row = int(i / size_t(columns));
+                m_cards[i]->setGeometry({column * (cardWidth + kCardGap), row * (kCardHeight + kCardGap),
+                                         cardWidth, kCardHeight});
             }
-            y += 3 * kCardHeight + 2 * kCardGap;
+            y += gridHeight;
         }
         y += 18;
         if (m_listsTitle) {
@@ -828,8 +975,8 @@ protected:
             y += 25;
         }
         for (ListRow* row : m_rows) {
-            row->setGeometry({kMargin - 4, y, rect.width - 2 * kMargin + 8, kListRowHeight});
-            y += kListRowHeight;
+            row->setGeometry({kMargin - 4, y, std::max(0.0, rect.width - 2 * kMargin + 8), kListRowHeight});
+            y += kListRowHeight + kListRowGap;
         }
     }
 
@@ -837,7 +984,7 @@ private:
     void showListMenu(ListRow* row, ui::PointF at)
     {
         m_menu = std::make_unique<ui::Menu>();
-        const std::string id = row->listId();
+        const std::string id = row->id();
         const std::string name = row->listName();
         m_menu->addItem(tr("Rename List"), [this, id] { beginRename(id); });
         m_menu->addItem(tr("New Section"), [this, id] { m_owner.addSection(id); });
@@ -860,11 +1007,13 @@ private:
         m_confirm->show();
     }
 
-    double contentHeight() const
+    double contentHeight(double width) const
     {
-        double height = 10 + 3 * kCardHeight + 2 * kCardGap;
+        const int columns = columnsFor(width > 0 ? width : kSidebarWidth);
+        const int rows = m_cards.empty() ? 0 : (int(m_cards.size()) + columns - 1) / columns;
+        double height = 10 + rows * kCardHeight + std::max(0, rows - 1) * kCardGap;
         height += 18 + 25;
-        height += double(m_rows.size()) * kListRowHeight;
+        height += double(m_rows.size()) * (kListRowHeight + kListRowGap);
         return height + 20;
     }
 
@@ -1446,6 +1595,85 @@ private:
     std::unique_ptr<ui::ConfirmDialog> m_confirm;
 };
 
+// The hairline between the sidebar and the page. It drags: the sidebar is as
+// wide as the pointer leaves it, down to one card across.
+class Splitter : public ui::View
+{
+public:
+    Splitter()
+    {
+        setName("sidebar-splitter");
+        setTracksHover(true);
+        setCursorShape(ui::CursorShape::ResizeHorizontal);
+    }
+
+    // The width the sidebar has now, and the width the pointer asks for.
+    std::function<double()> width;
+    std::function<void(double)> resize;
+    std::function<void()> committed;
+
+    bool acceptsPointer() const override { return true; }
+    SizeF sizeHint() const override { return {kSplitterWidth, 0}; }
+
+protected:
+    void paint(Painter& painter) override
+    {
+        const auto& theme = ui::Theme::current();
+        const RectF rect = localRect();
+        // The strip lies in the page, not over the sidebar: its scrollbar is
+        // at the sidebar's own right edge and has to stay grabbable.
+        const double x = 0.5;
+        painter.fillRect({0, 0, 1, rect.height}, theme.text.withAlpha(0.08));
+        // A grip while the pointer is on the line, so it reads as draggable.
+        if (m_hover > 0.001) {
+            const double height = std::max(24.0, rect.height * 0.22);
+            painter.fillRoundedRect({x - 1.5, (rect.height - height) / 2, 3, height}, 1.5,
+                                    theme.highlight.withAlpha(0.75 * m_hover));
+        }
+    }
+    // The grip answers to the pointer and to the drag together, and both end
+    // here: a drag let go outside the line must still put the grip away.
+    void hoverChanged() override
+    {
+        springTo(this, m_glow, m_hover, isHovered() || m_dragging ? 1.0 : 0.0, ui::Motion::state(),
+                 [this](double value) {
+                     m_hover = value;
+                     requestPaint();
+                 });
+    }
+    void pointerPress(const ui::PointerEvent& event) override
+    {
+        if (event.button != ui::MouseButton::Left || !width)
+            return;
+        m_dragging = true;
+        m_startX = mapToWindow(event.position).x;
+        m_startWidth = width();
+        hoverChanged();
+    }
+    void pointerMove(const ui::PointerEvent& event) override
+    {
+        if (!m_dragging || !resize)
+            return;
+        resize(m_startWidth + (mapToWindow(event.position).x - m_startX));
+    }
+    void pointerRelease(const ui::PointerEvent& event) override
+    {
+        if (!m_dragging)
+            return;
+        m_dragging = false;
+        hoverChanged();
+        if (committed && event.button == ui::MouseButton::Left)
+            committed();
+    }
+
+private:
+    bool m_dragging = false;
+    double m_startX = 0;
+    double m_startWidth = 0;
+    double m_hover = 0;
+    std::unique_ptr<ui::Animation> m_glow;
+};
+
 class Root : public ui::View
 {
 public:
@@ -1481,10 +1709,31 @@ public:
         m_detailScroll->setContentView(std::make_unique<DetailView>(m_owner));
         m_detail = static_cast<DetailView*>(m_detailScroll->contentView());
 
+        auto splitter = std::make_unique<Splitter>();
+        m_splitter = splitter.get();
+        m_splitter->width = [this] { return sideWidth(); };
+        m_splitter->resize = [this](double value) {
+            m_owner.setSidebarWidth(value);
+            requestLayout();
+            if (ui::View* host = parent())
+                host->requestLayout();
+        };
+        m_splitter->committed = [this] { m_owner.saveSidebarWidth(); };
+        addChild(std::move(splitter));
+
         m_owner.m_sidebar = m_sidebar;
         m_owner.m_detail = m_detail;
         m_sidebar->refresh();
         m_detail->refresh();
+    }
+
+    // The sidebar's width, kept within what the window has room for: one card
+    // across at the narrow end, a little over half the width at the wide one.
+    double sideWidth() const
+    {
+        const double room = localRect().width;
+        const double widest = std::max(RemindersWindow::kSidebarMinWidth, room * 0.55);
+        return std::clamp(m_owner.sidebarWidth(), RemindersWindow::kSidebarMinWidth, widest);
     }
 
     void refreshPanes()
@@ -1517,11 +1766,13 @@ protected:
         if (m_header)
             m_header->setGeometry({0, 0, rect.width, kHeaderHeight});
         const double body = std::max(0.0, rect.height - kHeaderHeight);
+        const double side = std::min(sideWidth(), rect.width);
         if (m_sidebarScroll)
-            m_sidebarScroll->setGeometry({0, kHeaderHeight, kSidebarWidth, body});
+            m_sidebarScroll->setGeometry({0, kHeaderHeight, side, body});
         if (m_detailScroll)
-            m_detailScroll->setGeometry({kSidebarWidth, kHeaderHeight, std::max(0.0, rect.width - kSidebarWidth),
-                                         body});
+            m_detailScroll->setGeometry({side, kHeaderHeight, std::max(0.0, rect.width - side), body});
+        if (m_splitter)
+            m_splitter->setGeometry({side, kHeaderHeight, kSplitterWidth, body});
         // The sidebar's blur goes to the window so the compositor blurs the
         // desktop under it; the platform asks for the region in window
         // coordinates, which is what the root's own rect is here.
@@ -1529,7 +1780,7 @@ protected:
             // Asking for a blur repaints, so ask only when it moved: a layout
             // pass that changed nothing must not start a frame of its own.
             const RectF blur = surface->backgroundGlassAvailable()
-                ? RectF{0, 0, std::min(kSidebarWidth, rect.width), rect.height}
+                ? RectF{0, 0, side, rect.height}
                 : RectF{};
             const bool glass = surface->backgroundGlassAvailable();
             const double radius = glass ? ui::Theme::current().windowRadius : 0;
@@ -1544,16 +1795,16 @@ protected:
     {
         const auto& theme = ui::Theme::current();
         const RectF rect = localRect();
-        const double side = std::min(kSidebarWidth, rect.width);
+        const double side = std::min(sideWidth(), rect.width);
         const bool glass = window() && window()->backgroundGlassAvailable();
         // As the other Lingmo apps draw it: the content plane is opaque, the
         // sidebar is a high-transparency tint over the window's glass, and a
-        // single hairline parts them. Both run the full height, so the
-        // translucent header overlays them instead of becoming a band of its
-        // own — which is what made the top-left corner look cut off.
+        // single hairline parts them — that one the splitter draws. Both run
+        // the full height, so the translucent header overlays them instead of
+        // becoming a band of its own, which is what made the top-left corner
+        // look cut off.
         painter.fillRect({side, 0, rect.width - side, rect.height}, theme.background);
         painter.fillRect({0, 0, side, rect.height}, theme.secondBackground.withAlpha(glass ? 0.80 : 1.0));
-        painter.fillRect({side, 0, 1, rect.height}, theme.text.withAlpha(0.08));
     }
 
 private:
@@ -1564,6 +1815,7 @@ private:
     ScrollView* m_detailScroll = nullptr;
     SidebarView* m_sidebar = nullptr;
     DetailView* m_detail = nullptr;
+    Splitter* m_splitter = nullptr;
     RectF m_blurRect;
     double m_blurRadius = 0;
 };
@@ -1604,6 +1856,8 @@ RemindersWindow::RemindersWindow()
     // How the page was left, kept beside the reminders themselves.
     m_sort = Sort(m_store->sortOrder() == 1 ? 1 : m_store->sortOrder() == 2 ? 2 : 0);
     m_hideCompleted = m_store->hideCompleted();
+    if (m_store->sidebarWidth() > 0)
+        m_sidebarWidth = double(m_store->sidebarWidth());
 
     auto root = std::make_unique<Root>(*this);
     m_root = root.get();
@@ -1697,7 +1951,12 @@ void RemindersWindow::selectList(const std::string& id)
     m_listId = id;
     m_search.clear();
     m_root->setSearchText({});
-    refresh();
+    // The rows are already there and only the highlight moves, so the plate
+    // travels to its new row instead of the sidebar being rebuilt under it.
+    if (m_sidebar)
+        m_sidebar->syncSelection();
+    if (m_detail)
+        m_detail->refresh();
 }
 
 void RemindersWindow::selectSmart(Smart smart)
@@ -1706,7 +1965,10 @@ void RemindersWindow::selectSmart(Smart smart)
     m_smart = smart;
     m_search.clear();
     m_root->setSearchText({});
-    refresh();
+    if (m_sidebar)
+        m_sidebar->syncSelection();
+    if (m_detail)
+        m_detail->refresh();
 }
 
 void RemindersWindow::setSearch(const std::string& text)
@@ -1931,6 +2193,26 @@ void RemindersWindow::setSort(Sort sort)
     m_store->save();
     if (m_detail)
         m_detail->refresh();
+}
+
+double RemindersWindow::sidebarWidth() const { return m_sidebarWidth; }
+
+// A drag asks for a width on every pointer move, so the page follows at once;
+// the value is written when the pointer is let go.
+void RemindersWindow::setSidebarWidth(double width)
+{
+    const double clamped = std::clamp(width, kSidebarMinWidth, 640.0);
+    if (std::abs(clamped - m_sidebarWidth) < 0.5)
+        return;
+    m_sidebarWidth = clamped;
+    if (m_root)
+        m_root->requestLayout();
+}
+
+void RemindersWindow::saveSidebarWidth()
+{
+    m_store->setSidebarWidth(int(std::lround(m_sidebarWidth)));
+    m_store->save();
 }
 
 std::string RemindersWindow::pageAsText() const

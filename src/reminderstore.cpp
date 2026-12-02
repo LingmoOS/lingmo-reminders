@@ -764,6 +764,9 @@ Store Store::fromJson(const std::string& text)
     if (store.m_sortOrder < 0 || store.m_sortOrder > 2)
         store.m_sortOrder = 0;
     store.m_hideCompleted = settings["hideCompleted"].toBool(false);
+    store.m_sidebarWidth = int(settings["sidebarWidth"].toInt(0));
+    if (store.m_sidebarWidth < 0)
+        store.m_sidebarWidth = 0;
     for (const Value& entry : (*root)["lists"].toArray()) {
         List list;
         list.id = entry["id"].toString();
@@ -833,6 +836,8 @@ std::string Store::toJson(bool indented) const
     Value settings = Value::object();
     settings.insert("sortOrder", int64_t(m_sortOrder));
     settings.insert("hideCompleted", m_hideCompleted);
+    if (m_sidebarWidth > 0)
+        settings.insert("sidebarWidth", int64_t(m_sidebarWidth));
     root.insert("settings", std::move(settings));
     return root.serialize(!indented);
 }
