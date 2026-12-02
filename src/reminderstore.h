@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: 2026 LingmoOS Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace Reminders {
+
+// One thing to do. A reminder belongs to a section of a list; the smart lists
+// at the top of the sidebar are views over every item, not containers of their
+// own.
+struct Item {
+    std::string title;
+    std::string emoji;
+    bool done = false;
+    bool flagged = false;
+    // Empty when nobody is assigned.
+    std::string assignee;
+    // An ISO date, empty when the reminder has none.
+    std::string due;
+};
+
+struct Section {
+    std::string name;
+    std::vector<Item> items;
+};
+
+struct List {
+    std::string id;
+    std::string name;
+    // "#RRGGBB", the tile the list's glyph sits on.
+    std::string color;
+    // A glyphs::name.
+    std::string icon;
+    std::vector<Section> sections;
+};
+
+// The six cards above My Lists.
+enum class Smart {
+    Today,
+    Scheduled,
+    All,
+    Flagged,
+    Completed,
+    Assigned,
+};
+
+struct SmartCounts {
+    int today = 0;
+    int scheduled = 0;
+    int all = 0;
+    int flagged = 0;
+    int completed = 0;
+    int assigned = 0;
+
+    int of(Smart smart) const;
+};
+
+// The reminders of every list, kept in a JSON file under the data directory.
+class Store {
+public:
+    // Reads the stored reminders; on a fresh account, seeds the sample lists
+    // and writes them.
+    static Store load();
+    // The lists a fresh install starts with, in memory only.
+    static Store sample();
+    // Reads a store from text; an empty store when it does not parse.
+    static Store fromJson(const std::string& text);
+    static Store& sampleFor(Store& target);
+
+    const std::vector<List>& lists() const { return m_lists; }
+    const List* list(const std::string& id) const;
+    List* list(const std::string& id);
+
+    // Every item of a list, done or not.
+    int total(const List& list) const;
+    // The items still to do.
+    int open(const List& list) const;
+    int completed(const List& list) const;
+    SmartCounts counts() const;
+
+    // The reminders behind a smart card, in list order.
+    struct Entry {
+        const List* list = nullptr;
+        const Section* section = nullptr;
+        const Item* item = nullptr;
+    };
+    std::vector<Entry> entries(Smart smart) const;
+
+    void setDone(const std::string& listId, int section, int item, bool done);
+    void setFlagged(const std::string& listId, int section, int item, bool flagged);
+    // Empties the finished reminders of a list; returns how many went.
+    int clearCompleted(const std::string& listId);
+    // Appends a reminder to a section, creating the section when it is new.
+    void addItem(const std::string& listId, const std::string& section, const std::string& title,
+                 const std::string& emoji = {});
+
+    std::string toJson(bool indented = true) const;
+    // Writes to the data directory; false when it could not.
+    bool save() const;
+
+    static std::string path();
+
+private:
+    std::vector<List> m_lists;
+    bool m_persistent = false;
+};
+
+} // namespace Reminders
