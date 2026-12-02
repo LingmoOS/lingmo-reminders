@@ -4,10 +4,10 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lingmo-reminders\n"
 "Report-Msgid-Bugs-To: https://github.com/LingmoOS\n"
-"POT-Creation-Date: 2026-12-03 04:49+0800\n"
+"POT-Creation-Date: 2026-12-03 04:55+0800\n"
 "PO-Revision-Date: 2026-12-03 05:02+0800\n"
-"Last-Translator: Lingmo OS Team <team@lingmo.org>\n"
-"Language-Team: Chinese (simplified) <i18n-zh@lingmo.org>\n"
+"Last-Translator: \n"
+"Language-Team: \n"
 "Language: zh_CN\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -82,32 +82,8 @@ msgid "Call the dentist"
 msgstr "预约牙医"
 
 #: src/reminderstore.cpp
-msgid "Renew the passport"
-msgstr "换新护照"
-
-#: src/reminderstore.cpp
 msgid "Book the train tickets"
 msgstr "订火车票"
-
-#: src/reminderstore.cpp
-msgid "Read the camera manual"
-msgstr "读相机说明书"
-
-#: src/reminderstore.cpp
-msgid "Back up the laptop"
-msgstr "备份笔记本"
-
-#: src/reminderstore.cpp
-msgid "Pay the deposit"
-msgstr "交定金"
-
-#: src/reminderstore.cpp
-msgid "Order new glasses"
-msgstr "配新眼镜"
-
-#: src/reminderstore.cpp
-msgid "Write the week summary"
-msgstr "写周报"
 
 #: src/reminderstore.cpp
 msgid "Sort the holiday photos"
@@ -130,22 +106,6 @@ msgid "Fix the bike"
 msgstr "修自行车"
 
 #: src/reminderstore.cpp
-msgid "Movie night"
-msgstr "电影之夜"
-
-#: src/reminderstore.cpp
-msgid "Sign the school form"
-msgstr "签学校回执"
-
-#: src/reminderstore.cpp
-msgid "Wash the winter coats"
-msgstr "洗冬衣"
-
-#: src/reminderstore.cpp
-msgid "Visit uncle Wei"
-msgstr "看望魏叔叔"
-
-#: src/reminderstore.cpp
 msgid "Work"
 msgstr "工作"
 
@@ -160,94 +120,6 @@ msgstr "回复 Ana"
 #: src/reminderstore.cpp
 msgid "Update the roadmap"
 msgstr "更新路线图"
-
-#: src/reminderstore.cpp
-msgid "Budget sheet"
-msgstr "预算表"
-
-#: src/reminderstore.cpp
-msgid "One on one with Li"
-msgstr "与李一对一"
-
-#: src/reminderstore.cpp
-msgid "Camping Trip"
-msgstr "露营"
-
-#: src/reminderstore.cpp
-msgid "Packing"
-msgstr "打包清单"
-
-#: src/reminderstore.cpp
-msgid "Tent"
-msgstr "帐篷"
-
-#: src/reminderstore.cpp
-msgid "Sleeping bag"
-msgstr "睡袋"
-
-#: src/reminderstore.cpp
-msgid "Air mattress"
-msgstr "气垫床"
-
-#: src/reminderstore.cpp
-msgid "Camping stove"
-msgstr "露营炉"
-
-#: src/reminderstore.cpp
-msgid "Gas canister"
-msgstr "气罐"
-
-#: src/reminderstore.cpp
-msgid "Cooking pot"
-msgstr "锅"
-
-#: src/reminderstore.cpp
-msgid "Cutlery set"
-msgstr "餐具"
-
-#: src/reminderstore.cpp
-msgid "Water bottles"
-msgstr "水瓶"
-
-#: src/reminderstore.cpp
-msgid "Head lamp"
-msgstr "头灯"
-
-#: src/reminderstore.cpp
-msgid "First aid kit"
-msgstr "急救包"
-
-#: src/reminderstore.cpp
-msgid "Rain jacket"
-msgstr "雨衣"
-
-#: src/reminderstore.cpp
-msgid "Hiking boots"
-msgstr "登山鞋"
-
-#: src/reminderstore.cpp
-msgid "Sunscreen"
-msgstr "防晒霜"
-
-#: src/reminderstore.cpp
-msgid "Mosquito repellent"
-msgstr "驱蚊液"
-
-#: src/reminderstore.cpp
-msgid "Map and compass"
-msgstr "地图和指南针"
-
-#: src/reminderstore.cpp
-msgid "Firewood"
-msgstr "柴火"
-
-#: src/reminderstore.cpp
-msgid "Trash bags"
-msgstr "垃圾袋"
-
-#: src/reminderstore.cpp
-msgid "Camera"
-msgstr "相机"
 
 #: src/reminderstore.cpp
 msgid "Groceries"
@@ -266,14 +138,6 @@ msgid "Bread"
 msgstr "面包"
 
 #: src/reminderstore.cpp
-msgid "Bagels"
-msgstr "贝果"
-
-#: src/reminderstore.cpp
-msgid "Baguette"
-msgstr "法棍"
-
-#: src/reminderstore.cpp
 msgid "Dairy"
 msgstr "乳制品"
 
@@ -282,228 +146,8 @@ msgid "Milk"
 msgstr "牛奶"
 
 #: src/reminderstore.cpp
-msgid "Cheese"
-msgstr "奶酪"
-
-#: src/reminderstore.cpp
-msgid "Butter"
-msgstr "黄油"
-
-#: src/reminderstore.cpp
-msgid "Yogurt"
-msgstr "酸奶"
-
-#: src/reminderstore.cpp
-msgid "Fruits"
-msgstr "水果"
-
-#: src/reminderstore.cpp
-msgid "Bananas"
-msgstr "香蕉"
-
-#: src/reminderstore.cpp
-msgid "Apples"
-msgstr "苹果"
-
-#: src/reminderstore.cpp
-msgid "Grapes"
-msgstr "葡萄"
-
-#: src/reminderstore.cpp
-msgid "Oranges"
-msgstr "橙子"
-
-#: src/reminderstore.cpp
-msgid "Protein"
-msgstr "蛋白质"
-
-#: src/reminderstore.cpp
-msgid "Chicken"
-msgstr "鸡肉"
-
-#: src/reminderstore.cpp
-msgid "Fish"
-msgstr "鱼"
-
-#: src/reminderstore.cpp
 msgid "Eggs"
 msgstr "鸡蛋"
-
-#: src/reminderstore.cpp
-msgid "Beef"
-msgstr "牛肉"
-
-#: src/reminderstore.cpp
-msgid "Book club"
-msgstr "读书会"
-
-#: src/reminderstore.cpp
-msgid "Reading"
-msgstr "阅读"
-
-#: src/reminderstore.cpp
-msgid "Gardening"
-msgstr "园艺"
-
-#: src/reminderstore.cpp
-msgid "Garden"
-msgstr "花园"
-
-#: src/reminderstore.cpp
-msgid "Prune the roses"
-msgstr "修剪玫瑰"
-
-#: src/reminderstore.cpp
-msgid "Mow the lawn"
-msgstr "割草"
-
-#: src/reminderstore.cpp
-msgid "Water the beds"
-msgstr "给花坛浇水"
-
-#: src/reminderstore.cpp
-msgid "Sow the lettuce"
-msgstr "播生菜种"
-
-#: src/reminderstore.cpp
-msgid "Repot the ferns"
-msgstr "给蕨类换盆"
-
-#: src/reminderstore.cpp
-msgid "Mulch the border"
-msgstr "给花境铺覆盖物"
-
-#: src/reminderstore.cpp
-msgid "Check the gutters"
-msgstr "检查屋檐排水"
-
-#: src/reminderstore.cpp
-msgid "Stake the tomatoes"
-msgstr "给番茄搭架"
-
-#: src/reminderstore.cpp
-msgid "Feed the citrus"
-msgstr "给柑橘施肥"
-
-#: src/reminderstore.cpp
-msgid "Cut back the lavender"
-msgstr "修剪薰衣草"
-
-#: src/reminderstore.cpp
-msgid "Clean the tools"
-msgstr "清理工具"
-
-#: src/reminderstore.cpp
-msgid "Order compost"
-msgstr "订营养土"
-
-#: src/reminderstore.cpp
-msgid "Fix the hose"
-msgstr "修水管"
-
-#: src/reminderstore.cpp
-msgid "Weed the path"
-msgstr "给小路除草"
-
-#: src/reminderstore.cpp
-msgid "Plant bulbs"
-msgstr "种球根"
-
-#: src/reminderstore.cpp
-msgid "Sharpen the shears"
-msgstr "磨剪刀"
-
-#: src/reminderstore.cpp
-msgid "Clean the pond"
-msgstr "清理池塘"
-
-#: src/reminderstore.cpp
-msgid "Plants to get"
-msgstr "想买的绿植"
-
-#: src/reminderstore.cpp
-msgid "Nursery"
-msgstr "苗圃"
-
-#: src/reminderstore.cpp
-msgid "Monstera"
-msgstr "龟背竹"
-
-#: src/reminderstore.cpp
-msgid "Snake plant"
-msgstr "虎尾兰"
-
-#: src/reminderstore.cpp
-msgid "Peace lily"
-msgstr "白鹤芋"
-
-#: src/reminderstore.cpp
-msgid "Pothos"
-msgstr "绿萝"
-
-#: src/reminderstore.cpp
-msgid "String of pearls"
-msgstr "珍珠吊兰"
-
-#: src/reminderstore.cpp
-msgid "Family Tasks"
-msgstr "家务"
-
-#: src/reminderstore.cpp
-msgid "Home"
-msgstr "家里"
-
-#: src/reminderstore.cpp
-msgid "Change the sheets"
-msgstr "换床单"
-
-#: src/reminderstore.cpp
-msgid "Empty the dishwasher"
-msgstr "清空洗碗机"
-
-#: src/reminderstore.cpp
-msgid "Take out the recycling"
-msgstr "倒可回收物"
-
-#: src/reminderstore.cpp
-msgid "Vacuum the stairs"
-msgstr "给楼梯吸尘"
-
-#: src/reminderstore.cpp
-msgid "Clean the windows"
-msgstr "擦窗户"
-
-#: src/reminderstore.cpp
-msgid "Fix the shelf"
-msgstr "修架子"
-
-#: src/reminderstore.cpp
-msgid "Replace the filter"
-msgstr "换滤网"
-
-#: src/reminderstore.cpp
-msgid "Sort the mail"
-msgstr "整理信件"
-
-#: src/reminderstore.cpp
-msgid "Pay the utilities"
-msgstr "交水电费"
-
-#: src/reminderstore.cpp
-msgid "Book the plumber"
-msgstr "约水管工"
-
-#: src/reminderstore.cpp
-msgid "Wash the car"
-msgstr "洗车"
-
-#: src/reminderstore.cpp
-msgid "Buy light bulbs"
-msgstr "买灯泡"
-
-#: src/reminderstore.cpp
-msgid "Organise the cupboard"
-msgstr "整理橱柜"
 
 #: src/reminderswindow.cpp
 msgid "Scheduled"

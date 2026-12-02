@@ -13,19 +13,19 @@
 using Reminders::Smart;
 using Reminders::Store;
 
-TEST(ReminderStore, ASampleStartsWithTheNineLists)
+TEST(ReminderStore, ASampleStartsWithAFewLists)
 {
     const Store store = Store::sample();
-    ASSERT_EQ(size_t(9), store.lists().size());
-    EXPECT_EQ("groceries", store.lists()[4].id);
+    ASSERT_EQ(size_t(4), store.lists().size());
+    EXPECT_EQ("groceries", store.lists()[3].id);
     const Reminders::List* groceries = store.list("groceries");
     ASSERT_NE(nullptr, groceries);
     const auto& sections = groceries->sections;
-    ASSERT_EQ(size_t(4), sections.size());
+    ASSERT_EQ(size_t(2), sections.size());
     EXPECT_EQ("Bakery", sections[0].name);
-    EXPECT_EQ(size_t(4), sections[0].items.size());
-    EXPECT_EQ(size_t(16), store.total(*groceries));
-    EXPECT_EQ(16, store.open(*groceries));
+    EXPECT_EQ(size_t(2), sections[0].items.size());
+    EXPECT_EQ(size_t(4), store.total(*groceries));
+    EXPECT_EQ(4, store.open(*groceries));
     EXPECT_EQ(0, store.completed(*groceries));
 }
 
@@ -34,11 +34,11 @@ TEST(ReminderStore, TheSmartCardsCountEveryList)
     const Store store = Store::sample();
     const Reminders::SmartCounts counts = store.counts();
     EXPECT_EQ(2, counts.today);
-    EXPECT_EQ(18, counts.scheduled);
-    EXPECT_EQ(101, counts.all);
+    EXPECT_EQ(6, counts.scheduled);
+    EXPECT_EQ(14, counts.all);
     EXPECT_EQ(0, counts.flagged);
     EXPECT_EQ(0, counts.completed);
-    EXPECT_EQ(2, counts.assigned);
+    EXPECT_EQ(1, counts.assigned);
 
     EXPECT_EQ(counts.all, int(store.entries(Smart::All).size()));
     EXPECT_EQ(counts.assigned, int(store.entries(Smart::Assigned).size()));
@@ -48,12 +48,12 @@ TEST(ReminderStore, TickingAReminderMovesItToCompletedAndBack)
 {
     Store store = Store::sample();
     store.setDone("groceries", 0, 0, true);
-    EXPECT_EQ(15, store.open(*store.list("groceries")));
+    EXPECT_EQ(3, store.open(*store.list("groceries")));
     EXPECT_EQ(1, store.completed(*store.list("groceries")));
     EXPECT_EQ(1, store.counts().completed);
 
     store.setDone("groceries", 0, 0, false);
-    EXPECT_EQ(16, store.open(*store.list("groceries")));
+    EXPECT_EQ(4, store.open(*store.list("groceries")));
     EXPECT_EQ(0, store.counts().completed);
 }
 
@@ -63,7 +63,7 @@ TEST(ReminderStore, ClearingFinishedRemindersLeavesTheRest)
     store.setDone("groceries", 0, 0, true);
     store.setDone("groceries", 1, 1, true);
     EXPECT_EQ(2, store.clearCompleted("groceries"));
-    EXPECT_EQ(14, store.total(*store.list("groceries")));
+    EXPECT_EQ(2, store.total(*store.list("groceries")));
     EXPECT_EQ(0, store.completed(*store.list("groceries")));
     EXPECT_EQ("Bread", store.list("groceries")->sections[0].items[0].title);
 }
@@ -72,25 +72,25 @@ TEST(ReminderStore, AnAddedReminderLandsInItsSection)
 {
     Store store = Store::sample();
     store.addItem("groceries", "Bakery", "Rye bread", "🍞");
-    EXPECT_EQ(17, store.total(*store.list("groceries")));
+    EXPECT_EQ(5, store.total(*store.list("groceries")));
     EXPECT_EQ("Rye bread", store.list("groceries")->sections[0].items.back().title);
 
     store.addItem("groceries", "Frozen", "Peas");
-    EXPECT_EQ(size_t(5), store.list("groceries")->sections.size());
+    EXPECT_EQ(size_t(3), store.list("groceries")->sections.size());
     EXPECT_EQ("Frozen", store.list("groceries")->sections.back().name);
 }
 
 TEST(ReminderStore, AStoreSurvivesTheRoundTripThroughJson)
 {
     Store store = Store::sample();
-    store.setDone("groceries", 2, 0, true);
+    store.setDone("groceries", 1, 0, true);
     const std::string text = store.toJson();
     const Store read = Store::fromJson(text);
     ASSERT_EQ(store.lists().size(), read.lists().size());
-    EXPECT_EQ(16, read.total(*read.list("groceries")));
+    EXPECT_EQ(4, read.total(*read.list("groceries")));
     EXPECT_EQ(1, read.completed(*read.list("groceries")));
-    EXPECT_EQ("Bananas", read.list("groceries")->sections[2].items[0].title);
-    EXPECT_TRUE(read.list("groceries")->sections[2].items[0].done);
+    EXPECT_EQ("Milk", read.list("groceries")->sections[1].items[0].title);
+    EXPECT_TRUE(read.list("groceries")->sections[1].items[0].done);
 }
 
 TEST(ReminderStore, ANewListStartsEmptyWithAnIdOfItsOwn)
@@ -101,7 +101,7 @@ TEST(ReminderStore, ANewListStartsEmptyWithAnIdOfItsOwn)
     EXPECT_EQ("Ideas", store.list(id)->name);
     EXPECT_FALSE(store.list(id)->color.empty());
     EXPECT_FALSE(store.list(id)->icon.empty());
-    EXPECT_EQ(size_t(10), store.lists().size());
+    EXPECT_EQ(size_t(5), store.lists().size());
     // No section until the first reminder makes one, named after the list.
     EXPECT_TRUE(store.list(id)->sections.empty());
     EXPECT_EQ(0, store.total(*store.list(id)));
@@ -118,7 +118,7 @@ TEST(ReminderStore, RenamingAListKeepsEverythingInIt)
     Store store = Store::sample();
     store.renameList("groceries", "Shopping");
     EXPECT_EQ("Shopping", store.list("groceries")->name);
-    EXPECT_EQ(16, store.total(*store.list("groceries")));
+    EXPECT_EQ(4, store.total(*store.list("groceries")));
     // An empty name is not a rename.
     store.renameList("groceries", "");
     EXPECT_EQ("Shopping", store.list("groceries")->name);
@@ -128,11 +128,11 @@ TEST(ReminderStore, RemovingAListTakesItsRemindersWithIt)
 {
     Store store = Store::sample();
     const int before = store.counts().all;
-    EXPECT_EQ(16, store.total(*store.list("groceries")));
+    EXPECT_EQ(4, store.total(*store.list("groceries")));
     EXPECT_TRUE(store.removeList("groceries"));
     EXPECT_EQ(nullptr, store.list("groceries"));
-    EXPECT_EQ(size_t(8), store.lists().size());
-    EXPECT_EQ(before - 16, store.counts().all);
+    EXPECT_EQ(size_t(3), store.lists().size());
+    EXPECT_EQ(before - 4, store.counts().all);
     // Removing what is not there reports it.
     EXPECT_FALSE(store.removeList("groceries"));
 }
@@ -160,7 +160,7 @@ TEST(ReminderStore, AReminderMovesToAnotherListIntact)
     const int work = store.total(*store.list("work"));
 
     store.moveItem("groceries", 0, 0, "work");
-    EXPECT_EQ(15, store.total(*store.list("groceries")));
+    EXPECT_EQ(3, store.total(*store.list("groceries")));
     EXPECT_EQ(work + 1, store.total(*store.list("work")));
     const Reminders::Item& moved = store.list("work")->sections[0].items.back();
     EXPECT_EQ("Croissants", moved.title);
@@ -172,34 +172,34 @@ TEST(ReminderStore, RemovingAReminderLeavesTheSection)
 {
     Store store = Store::sample();
     store.removeItem("groceries", 0, 0);
-    EXPECT_EQ(15, store.total(*store.list("groceries")));
-    EXPECT_EQ(size_t(4), store.list("groceries")->sections.size());
+    EXPECT_EQ(3, store.total(*store.list("groceries")));
+    EXPECT_EQ(size_t(2), store.list("groceries")->sections.size());
     EXPECT_EQ("Bread", store.list("groceries")->sections[0].items[0].title);
     // Out of range does nothing at all.
     store.removeItem("groceries", 9, 9);
-    EXPECT_EQ(15, store.total(*store.list("groceries")));
+    EXPECT_EQ(3, store.total(*store.list("groceries")));
 }
 
 TEST(ReminderStore, ASectionIsAppendedOnce)
 {
     Store store = Store::sample();
     store.addSection("groceries", "Frozen");
-    EXPECT_EQ(size_t(5), store.list("groceries")->sections.size());
+    EXPECT_EQ(size_t(3), store.list("groceries")->sections.size());
     store.addSection("groceries", "Frozen");
-    EXPECT_EQ(size_t(5), store.list("groceries")->sections.size());
+    EXPECT_EQ(size_t(3), store.list("groceries")->sections.size());
 }
 
 TEST(ReminderStore, AReminderCanBeGivenToSomeoneAndTakenBack)
 {
     Store store = Store::sample();
-    EXPECT_EQ(2, store.counts().assigned);
+    EXPECT_EQ(1, store.counts().assigned);
     store.setAssignee("groceries", 0, 0, "Mei");
-    EXPECT_EQ(3, store.counts().assigned);
+    EXPECT_EQ(2, store.counts().assigned);
     EXPECT_EQ("Mei", store.list("groceries")->sections[0].items[0].assignee);
-    EXPECT_EQ(3, int(store.entries(Smart::Assigned).size()));
+    EXPECT_EQ(2, int(store.entries(Smart::Assigned).size()));
 
     store.setAssignee("groceries", 0, 0, std::string());
-    EXPECT_EQ(2, store.counts().assigned);
+    EXPECT_EQ(1, store.counts().assigned);
     EXPECT_TRUE(store.list("groceries")->sections[0].items[0].assignee.empty());
 }
 
@@ -226,12 +226,12 @@ TEST(ReminderStore, RemovingASectionTakesItsReminders)
     const int before = store.counts().all;
     const size_t items = store.list("groceries")->sections[0].items.size();
     store.removeSection("groceries", "Bakery");
-    ASSERT_EQ(size_t(3), store.list("groceries")->sections.size());
+    ASSERT_EQ(size_t(1), store.list("groceries")->sections.size());
     EXPECT_EQ(0, store.list("groceries")->sections[0].name.compare("Dairy"));
     EXPECT_EQ(before - int(items), store.counts().all);
     // A name that is not there changes nothing.
     store.removeSection("groceries", "Bakery");
-    EXPECT_EQ(size_t(3), store.list("groceries")->sections.size());
+    EXPECT_EQ(size_t(1), store.list("groceries")->sections.size());
 }
 
 TEST(ReminderStore, TheViewSettingsTravelWithTheReminders)
@@ -406,7 +406,7 @@ TEST(ReminderStore, AReminderMissedLongAgoIsNoLongerNews)
 TEST(ReminderStore, AFinishedReminderIsNotAnnounced)
 {
     Store store = Store::sample();
-    store.setDone("reminders", 0, 3, true); // Book the train tickets
+    store.setDone("reminders", 0, 2, true); // Book the train tickets
     for (const Reminders::Notice& notice : Reminders::dueNotices(store, Store::isoDay(0), {}))
         EXPECT_NE("Book the train tickets", notice.title);
 }

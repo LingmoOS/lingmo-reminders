@@ -189,18 +189,16 @@ Store Store::sample()
     const std::string soon = isoTomorrow(3);
     const std::string later = isoTomorrow(6);
 
+    // A page opens on a few lists, enough to read, and no more: they are
+    // ordinary lists, named in the session's language and deleted like any
+    // other. A page that opened on a workbook of errands nobody wrote would
+    // be a page its owner has to clear away first.
     store.m_lists.push_back(listWith("reminders", tr("Reminders"), "#2F8BF5", "list",
         {{tr("Reminders"),
           {
               {.title = tr("Water the plants"), .emoji = "🌱", .due = today(), .repeat = Repeat::Daily},
               {.title = tr("Call the dentist"), .emoji = "☎️"},
-              {.title = tr("Renew the passport"), .emoji = "🛂", .due = soon},
               {.title = tr("Book the train tickets"), .emoji = "🚆", .due = today()},
-              {.title = tr("Read the camera manual"), .emoji = "📘"},
-              {.title = tr("Back up the laptop"), .emoji = "💾"},
-              {.title = tr("Pay the deposit"), .emoji = "💳", .due = later, .repeat = Repeat::Monthly},
-              {.title = tr("Order new glasses"), .emoji = "👓"},
-              {.title = tr("Write the week summary"), .emoji = "✍️"},
               {.title = tr("Sort the holiday photos"), .emoji = "🖼️"},
           }}}));
 
@@ -208,12 +206,8 @@ Store Store::sample()
         {{tr("Family"),
           {
               {.title = tr("Sunday lunch"), .emoji = "🍲"},
-              {.title = tr("Grandma's birthday"), .emoji = "🎂", .due = soon},
+              {.title = tr("Grandma's birthday"), .emoji = "🎂", .assignee = "Mei", .due = soon},
               {.title = tr("Fix the bike"), .emoji = "🚲", .due = later},
-              {.title = tr("Movie night"), .emoji = "🎬"},
-              {.title = tr("Sign the school form"), .emoji = "📄"},
-              {.title = tr("Wash the winter coats"), .emoji = "🧥"},
-              {.title = tr("Visit uncle Wei"), .emoji = "🚗"},
           }}}));
 
     store.m_lists.push_back(listWith("work", tr("Work"), "#2F8BF5", "star",
@@ -221,32 +215,7 @@ Store Store::sample()
           {
               {.title = tr("Sprint review"), .emoji = "📊", .due = soon},
               {.title = tr("Reply to Ana"), .emoji = "✉️"},
-              {.title = tr("Update the roadmap"), .emoji = "🗺️", .due = later},
-              {.title = tr("Budget sheet"), .emoji = "📈", .due = soon},
-              {.title = tr("One on one with Li"), .emoji = "👥"},
-          }}}));
-
-    store.m_lists.push_back(listWith("camping", tr("Camping Trip"), "#8A6A4F", "tent",
-        {{tr("Packing"),
-          {
-              {.title = tr("Tent"), .emoji = "⛺"},
-              {.title = tr("Sleeping bag"), .emoji = "🛏️"},
-              {.title = tr("Air mattress"), .emoji = "🛌"},
-              {.title = tr("Camping stove"), .emoji = "🔥"},
-              {.title = tr("Gas canister"), .emoji = "🧯"},
-              {.title = tr("Cooking pot"), .emoji = "🍳"},
-              {.title = tr("Cutlery set"), .emoji = "🍴"},
-              {.title = tr("Water bottles"), .emoji = "🚰"},
-              {.title = tr("Head lamp"), .emoji = "🔦"},
-              {.title = tr("First aid kit"), .emoji = "🩹", .due = soon},
-              {.title = tr("Rain jacket"), .emoji = "🧥"},
-              {.title = tr("Hiking boots"), .emoji = "🥾"},
-              {.title = tr("Sunscreen"), .emoji = "🧴"},
-              {.title = tr("Mosquito repellent"), .emoji = "🦟"},
-              {.title = tr("Map and compass"), .emoji = "🧭"},
-              {.title = tr("Firewood"), .emoji = "🪵", .due = later},
-              {.title = tr("Trash bags"), .emoji = "🗑️"},
-              {.title = tr("Camera"), .emoji = "📷"},
+              {.title = tr("Update the roadmap"), .emoji = "🗺️"},
           }}}));
 
     store.m_lists.push_back(listWith("groceries", tr("Groceries"), "#F0762A", "pizza",
@@ -255,96 +224,13 @@ Store Store::sample()
              {
                  {.title = tr("Croissants"), .emoji = "🥐"},
                  {.title = tr("Bread"), .emoji = "🍞"},
-                 {.title = tr("Bagels"), .emoji = "🥯"},
-                 {.title = tr("Baguette"), .emoji = "🥖"},
              }},
             {tr("Dairy"),
              {
                  {.title = tr("Milk"), .emoji = "🥛", .due = soon},
-                 {.title = tr("Cheese"), .emoji = "🧀"},
-                 {.title = tr("Butter"), .emoji = "🧈"},
-                 {.title = tr("Yogurt"), .emoji = "🥣"},
-             }},
-            {tr("Fruits"),
-             {
-                 {.title = tr("Bananas"), .emoji = "🍌"},
-                 {.title = tr("Apples"), .emoji = "🍎"},
-                 {.title = tr("Grapes"), .emoji = "🍇"},
-                 {.title = tr("Oranges"), .emoji = "🍊"},
-             }},
-            {tr("Protein"),
-             {
-                 {.title = tr("Chicken"), .emoji = "🍗"},
-                 {.title = tr("Fish"), .emoji = "🐟"},
-                 {.title = tr("Eggs"), .emoji = "🥚", .due = later},
-                 {.title = tr("Beef"), .emoji = "🥩"},
+                 {.title = tr("Eggs"), .emoji = "🥚"},
              }},
         }));
-
-    store.m_lists.push_back(listWith("bookclub", tr("Book club"), "#8E5CD9", "book",
-        {{tr("Reading"),
-          {
-              {.title = "The Overstory", .emoji = "🌳", .assignee = "Mei"},
-              {.title = "Piranesi", .emoji = "🗿", .due = later},
-              {.title = "Klara and the Sun", .emoji = "☀️"},
-              {.title = "Project Hail Mary", .emoji = "🚀"},
-              {.title = "The Left Hand of Darkness", .emoji = "❄️"},
-              {.title = "Cloud Atlas", .emoji = "☁️"},
-              {.title = "Station Eleven", .emoji = "🎭"},
-              {.title = "The Dispossessed", .emoji = "🪐"},
-              {.title = "A Memory Called Empire", .emoji = "🏛️"},
-              {.title = "This Is How You Lose the Time War", .emoji = "💌"},
-          }}}));
-
-    store.m_lists.push_back(listWith("gardening", tr("Gardening"), "#F2B01E", "sun",
-        {{tr("Garden"),
-          {
-              {.title = tr("Prune the roses"), .emoji = "🌹"},
-              {.title = tr("Mow the lawn"), .emoji = "🌿", .due = soon},
-              {.title = tr("Water the beds"), .emoji = "💧"},
-              {.title = tr("Sow the lettuce"), .emoji = "🥬"},
-              {.title = tr("Repot the ferns"), .emoji = "🪴"},
-              {.title = tr("Mulch the border"), .emoji = "🍂"},
-              {.title = tr("Check the gutters"), .emoji = "🏠"},
-              {.title = tr("Stake the tomatoes"), .emoji = "🍅"},
-              {.title = tr("Feed the citrus"), .emoji = "🍋"},
-              {.title = tr("Cut back the lavender"), .emoji = "💜"},
-              {.title = tr("Clean the tools"), .emoji = "🧰"},
-              {.title = tr("Order compost"), .emoji = "🪵"},
-              {.title = tr("Fix the hose"), .emoji = "🚿"},
-              {.title = tr("Weed the path"), .emoji = "🌾"},
-              {.title = tr("Plant bulbs"), .emoji = "🌷"},
-              {.title = tr("Sharpen the shears"), .emoji = "✂️"},
-              {.title = tr("Clean the pond"), .emoji = "🐸"},
-          }}}));
-
-    store.m_lists.push_back(listWith("plants", tr("Plants to get"), "#34C759", "bubble",
-        {{tr("Nursery"),
-          {
-              {.title = tr("Monstera"), .emoji = "🌿"},
-              {.title = tr("Snake plant"), .emoji = "🪴", .assignee = "Mei"},
-              {.title = tr("Peace lily"), .emoji = "🌸"},
-              {.title = tr("Pothos"), .emoji = "🍃"},
-              {.title = tr("String of pearls"), .emoji = "🫧"},
-          }}}));
-
-    store.m_lists.push_back(listWith("familytasks", tr("Family Tasks"), "#7A63D9", "people",
-        {{tr("Home"),
-          {
-              {.title = tr("Change the sheets"), .emoji = "🛏️"},
-              {.title = tr("Empty the dishwasher"), .emoji = "🍽️", .due = soon, .repeat = Repeat::Weekly},
-              {.title = tr("Take out the recycling"), .emoji = "♻️"},
-              {.title = tr("Vacuum the stairs"), .emoji = "🧹"},
-              {.title = tr("Clean the windows"), .emoji = "🪟"},
-              {.title = tr("Fix the shelf"), .emoji = "🔨"},
-              {.title = tr("Replace the filter"), .emoji = "🧽"},
-              {.title = tr("Sort the mail"), .emoji = "📬"},
-              {.title = tr("Pay the utilities"), .emoji = "💡", .due = later, .repeat = Repeat::Monthly},
-              {.title = tr("Book the plumber"), .emoji = "🔧"},
-              {.title = tr("Wash the car"), .emoji = "🚙"},
-              {.title = tr("Buy light bulbs"), .emoji = "💡", .due = later},
-              {.title = tr("Organise the cupboard"), .emoji = "📦"},
-          }}}));
 
     return store;
 }

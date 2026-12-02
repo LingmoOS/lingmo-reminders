@@ -169,7 +169,7 @@ int main(int argc, char** argv)
             // A section added from the list's menu shows up straight away, with
             // its own circle to add into, even while it is empty.
             window.addSection("groceries");
-            if (window.store().list("groceries")->sections.size() != 5)
+            if (window.store().list("groceries")->sections.size() != 3)
                 return 5;
             window.store().list("groceries")->sections.pop_back();
             window.refresh();

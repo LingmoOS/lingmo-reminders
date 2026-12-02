@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lingmo-reminders\n"
 "Report-Msgid-Bugs-To: https://github.com/LingmoOS\n"
-"POT-Creation-Date: 2026-12-03 04:49+0800\n"
+"POT-Creation-Date: 2026-12-03 04:55+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -83,31 +83,7 @@ msgid "Call the dentist"
 msgstr ""
 
 #: src/reminderstore.cpp
-msgid "Renew the passport"
-msgstr ""
-
-#: src/reminderstore.cpp
 msgid "Book the train tickets"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Read the camera manual"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Back up the laptop"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Pay the deposit"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Order new glasses"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Write the week summary"
 msgstr ""
 
 #: src/reminderstore.cpp
@@ -131,22 +107,6 @@ msgid "Fix the bike"
 msgstr ""
 
 #: src/reminderstore.cpp
-msgid "Movie night"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Sign the school form"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Wash the winter coats"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Visit uncle Wei"
-msgstr ""
-
-#: src/reminderstore.cpp
 msgid "Work"
 msgstr ""
 
@@ -160,94 +120,6 @@ msgstr ""
 
 #: src/reminderstore.cpp
 msgid "Update the roadmap"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Budget sheet"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "One on one with Li"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Camping Trip"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Packing"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Tent"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Sleeping bag"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Air mattress"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Camping stove"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Gas canister"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Cooking pot"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Cutlery set"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Water bottles"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Head lamp"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "First aid kit"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Rain jacket"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Hiking boots"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Sunscreen"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Mosquito repellent"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Map and compass"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Firewood"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Trash bags"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Camera"
 msgstr ""
 
 #: src/reminderstore.cpp
@@ -267,14 +139,6 @@ msgid "Bread"
 msgstr ""
 
 #: src/reminderstore.cpp
-msgid "Bagels"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Baguette"
-msgstr ""
-
-#: src/reminderstore.cpp
 msgid "Dairy"
 msgstr ""
 
@@ -283,227 +147,7 @@ msgid "Milk"
 msgstr ""
 
 #: src/reminderstore.cpp
-msgid "Cheese"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Butter"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Yogurt"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Fruits"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Bananas"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Apples"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Grapes"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Oranges"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Protein"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Chicken"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Fish"
-msgstr ""
-
-#: src/reminderstore.cpp
 msgid "Eggs"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Beef"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Book club"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Reading"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Gardening"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Garden"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Prune the roses"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Mow the lawn"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Water the beds"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Sow the lettuce"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Repot the ferns"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Mulch the border"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Check the gutters"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Stake the tomatoes"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Feed the citrus"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Cut back the lavender"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Clean the tools"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Order compost"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Fix the hose"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Weed the path"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Plant bulbs"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Sharpen the shears"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Clean the pond"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Plants to get"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Nursery"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Monstera"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Snake plant"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Peace lily"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Pothos"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "String of pearls"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Family Tasks"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Home"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Change the sheets"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Empty the dishwasher"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Take out the recycling"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Vacuum the stairs"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Clean the windows"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Fix the shelf"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Replace the filter"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Sort the mail"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Pay the utilities"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Book the plumber"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Wash the car"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Buy light bulbs"
-msgstr ""
-
-#: src/reminderstore.cpp
-msgid "Organise the cupboard"
 msgstr ""
 
 #: src/reminderswindow.cpp

@@ -1,3 +1,12 @@
+lingmo-reminders (1.2.3) unstable; urgency=medium
+
+  * A page opens on four short example lists instead of nine long ones. The
+    nine were a workbook of somebody else's week — a hundred reminders to
+    clear away before the page is one's own. The four show what a list is, a
+    section, a date and a repeating reminder, and they delete like any other.
+
+ -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 05:18:00 +0800
+
 lingmo-reminders (1.2.2) unstable; urgency=medium
 
   * The Chinese page is complete. Every string is translated, and so are the
