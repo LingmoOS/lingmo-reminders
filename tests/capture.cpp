@@ -7,6 +7,7 @@
 
 #include "reminderswindow.h"
 #include "ui/application.h"
+#include "ui/keys.h"
 #include "ui/test_input.h"
 #include "ui/view.h"
 #include "ui/theme.h"
@@ -69,12 +70,64 @@ int main(int argc, char** argv)
         if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-" + suffix + "-done.png"))
             return 2;
         if (!dark) {
+            // A list whose only section carries the list's name shows its rows
+            // without a second title over them.
+            window.selectList("reminders");
+            if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-simple.png"))
+                return 2;
+            window.selectList("groceries");
+            window.refresh();
+
             // The search filters the page as it is typed.
             window.setSearch("mil");
             if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-search.png"))
                 return 2;
             window.setSearch("");
             window.refresh();
+
+            // A section added from the list's menu shows up straight away, with
+            // its own circle to add into, even while it is empty.
+            window.addSection("groceries");
+            if (window.store().list("groceries")->sections.size() != 5)
+                return 5;
+            window.store().list("groceries")->sections.pop_back();
+            window.refresh();
+
+            // Sorting by name reorders the rows of every section.
+            window.setSort(Reminders::RemindersWindow::Sort::Title);
+            if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-sorted.png"))
+                return 2;
+            window.setSort(Reminders::RemindersWindow::Sort::Manual);
+
+            // A new list starts with a section and nothing in it, and the page
+            // says so instead of drawing a blank sheet. Its name opens in the
+            // row's editor; what is typed replaces the placeholder.
+            window.createList();
+            const std::string created_id = window.listId();
+            Lingmo::ui::TestInput::setKeyboardFocus(window.window(), true);
+            Lingmo::ui::TestInput::typeText(window.window(), "Ideas");
+            Lingmo::ui::TestInput::typeKey(window.window(), Lingmo::ui::key::Return);
+            const Reminders::List* created = window.store().list(created_id);
+            if (!created || created->name != "Ideas")
+                return 4;
+            if (!created->sections.empty())
+                return 4;
+            if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-empty.png"))
+                return 2;
+
+            // The glass window, as a compositor that can draw glass gives it:
+            // the sidebar is a tint over the blurred desktop, not a solid plate.
+            Lingmo::ui::TestInput::setGlassAvailable(true);
+            {
+                Reminders::RemindersWindow glassWindow;
+                glassWindow.selectList("groceries");
+                glassWindow.window().setScale(1.0);
+                glassWindow.show();
+                if (!glassWindow.window().grab().savePng(
+                        std::string(argv[1]) + "/reminders-glass.png"))
+                    return 2;
+            }
+            Lingmo::ui::TestInput::setGlassAvailable(false);
         }
     }
     return 0;

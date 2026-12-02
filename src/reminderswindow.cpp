@@ -14,7 +14,10 @@
 #include "base/event_loop.h"
 #include "ui/application.h"
 #include "glyphs.h"
+#include "ui/clipboard.h"
+#include "ui/dialog_window.h"
 #include "ui/label.h"
+#include "ui/menu.h"
 #include "ui/painter.h"
 #include "ui/path.h"
 #include "ui/scroll_view.h"
@@ -190,6 +193,7 @@ public:
         m_name->setWeight(500);
         m_name->setColor(ui::ColorRecipe{Color{255, 255, 255, 232}});
         m_name->setElide(Label::Elide::Right);
+        m_name->setVerticallyCentered(true);
     }
     std::function<void()> onClicked;
     bool acceptsPointer() const override { return true; }
@@ -229,7 +233,9 @@ class ListRow : public ui::View
 {
 public:
     ListRow(const List& list, int count, bool current, bool shared)
-        : m_color(listColor(list))
+        : m_id(list.id)
+        , m_nameText(list.name)
+        , m_color(listColor(list))
         , m_glyph(list.icon)
         , m_current(current)
         , m_shared(shared)
@@ -240,6 +246,7 @@ public:
         m_name = addChild<Label>(list.name);
         m_name->setFontSize(14.5);
         m_name->setElide(Label::Elide::Right);
+        m_name->setVerticallyCentered(true);
         m_name->setColor(ui::ColorRecipe{ink});
         m_count = addChild<Label>(std::to_string(count));
         m_count->setFontSize(13.5);
@@ -247,10 +254,38 @@ public:
         m_count->setVerticallyCentered(true);
         m_count->setColor(ui::ColorRecipe{current ? Color{255, 255, 255, 215}
                                                  : ui::Theme::current().text.withAlpha(0.42)});
+        // Double-clicking the name renames the list in place.
+        m_editor = addChild<ui::TextField>();
+        m_editor->setFrameVisible(false);
+        m_editor->setFontSize(14.5);
+        m_editor->setTextMargins(0, 0);
+        m_editor->setVisible(false);
+        m_editor->onAccepted = [this] { commitRename(); };
+        m_editor->onEditingFinished = [this] { commitRename(); };
     }
     std::function<void()> onClicked;
+    // Called with the typed name once the editor closes on a change.
+    std::function<void(const std::string&)> onRename;
+    // Pressed with the right button: the caller places its own menu.
+    std::function<void(ui::PointF)> onContextMenu;
     bool acceptsPointer() const override { return true; }
     SizeF sizeHint() const override { return {0, kListRowHeight}; }
+
+    const std::string& listId() const { return m_id; }
+    const std::string& listName() const { return m_nameText; }
+
+    void beginRename()
+    {
+        if (m_renaming)
+            return;
+        m_renaming = true;
+        m_editor->setText(m_nameText);
+        m_name->setVisible(false);
+        m_count->setVisible(false);
+        m_editor->setVisible(true);
+        m_editor->setFocus();
+        m_editor->selectAll();
+    }
 
 protected:
     void layout() override
@@ -258,6 +293,7 @@ protected:
         const RectF rect = localRect();
         m_name->setGeometry({52, 0, std::max(0.0, rect.width - 52 - 64), rect.height});
         m_count->setGeometry({rect.width - 54, 0, 40, rect.height});
+        m_editor->setGeometry({50, (rect.height - 26) / 2, std::max(0.0, rect.width - 50 - 56), 26});
     }
     void paint(Painter& painter) override
     {
@@ -278,19 +314,51 @@ protected:
         }
     }
     void hoverChanged() override { requestPaint(); }
-    void pointerRelease(const ui::PointerEvent& event) override
+    void pointerPress(const ui::PointerEvent& event) override
     {
+        if (event.button == ui::MouseButton::Right)
+            return;
+        if (event.clickCount >= 2) {
+            beginRename();
+            return;
+        }
         if (localRect().contains(event.position) && onClicked)
             onClicked();
     }
+    void pointerRelease(const ui::PointerEvent& event) override
+    {
+        if (event.button == ui::MouseButton::Right && localRect().contains(event.position)
+            && onContextMenu)
+            onContextMenu(event.position);
+    }
 
 private:
+    void commitRename()
+    {
+        if (!m_renaming)
+            return;
+        m_renaming = false;
+        const std::string value = m_editor->text();
+        m_editor->setVisible(false);
+        m_name->setVisible(true);
+        m_count->setVisible(true);
+        if (value.empty() || value == m_nameText)
+            return;
+        m_nameText = value;
+        if (onRename)
+            onRename(value);
+    }
+
+    std::string m_id;
+    std::string m_nameText;
     Color m_color;
     std::string m_glyph;
     bool m_current;
     bool m_shared;
+    bool m_renaming = false;
     Label* m_name = nullptr;
     Label* m_count = nullptr;
+    ui::TextField* m_editor = nullptr;
 };
 
 } // namespace
@@ -313,6 +381,7 @@ public:
         m_text = addChild<Label>(labelText(data));
         m_text->setFontSize(14.5);
         m_text->setElide(Label::Elide::Right);
+        m_text->setVerticallyCentered(true);
         m_text->setColor(ui::ColorRecipe{data.done ? ui::Theme::current().text.withAlpha(0.35)
                                                    : ui::Theme::current().text});
         m_editor = addChild<ui::TextField>();
@@ -354,6 +423,8 @@ protected:
     void hoverChanged() override { requestPaint(); }
     void pointerPress(const ui::PointerEvent& event) override
     {
+        if (event.button == ui::MouseButton::Right)
+            return;
         const RectF box {2, (localRect().height - 28) / 2, 24, 28};
         if (box.contains(event.position)) {
             m_owner.toggleItem(m_listId, m_section, m_item);
@@ -362,6 +433,16 @@ protected:
         if (event.clickCount >= 2)
             begin(false);
     }
+    void pointerRelease(const ui::PointerEvent& event) override
+    {
+        if (event.button == ui::MouseButton::Right && localRect().contains(event.position)
+            && onContextMenu)
+            onContextMenu(event.position);
+    }
+
+public:
+    // The page places the menu; the row only reports where it was pressed.
+    std::function<void(ui::PointF)> onContextMenu;
 
 private:
     static std::string labelText(const Item& item)
@@ -419,35 +500,53 @@ public:
     };
 
     SectionBlock(RemindersWindow& owner, std::string listId, std::string title,
-                 std::vector<RowRef> rows, bool collapsed)
+                 std::vector<RowRef> rows, bool collapsed, bool showHeader = true)
         : m_owner(owner)
         , m_listId(std::move(listId))
         , m_sectionName(std::move(title))
         , m_rows(std::move(rows))
         , m_collapsed(collapsed)
+        , m_showHeader(showHeader)
     {
         setName("section");
         m_title = addChild<Label>(m_sectionName);
         m_title->setFontSize(18);
         m_title->setWeight(600);
         m_title->setElide(Label::Elide::Right);
+        m_title->setVerticallyCentered(true);
         m_title->setColor(ui::ColorRecipe{ui::Theme::current().text});
+        m_editor = addChild<ui::TextField>();
+        m_editor->setFrameVisible(false);
+        m_editor->setFontSize(18);
+        m_editor->setTextMargins(0, 0);
+        m_editor->setVisible(false);
+        m_editor->onAccepted = [this] { commitRename(); };
+        m_editor->onEditingFinished = [this] { commitRename(); };
         for (const RowRef& row : m_rows) {
             const Item* data = m_owner.itemAt(m_listId, row.section, row.item);
             if (!data)
                 continue;
-            m_items.push_back(addChild<ItemRow>(m_owner, m_listId, row.section, row.item, *data));
+            auto* view = addChild<ItemRow>(m_owner, m_listId, row.section, row.item, *data);
+            view->onContextMenu = [this, view, section = row.section, item = row.item](ui::PointF at) {
+                if (onRowMenu)
+                    onRowMenu(section, item, view, at);
+            };
+            m_items.push_back(view);
         }
         updateVisibility();
     }
 
     bool acceptsPointer() const override { return true; }
     std::function<void(bool)> onCollapsed;
+    // A reminder asked for its menu, from the row it was pressed on.
+    std::function<void(int section, int item, ui::View* anchor, ui::PointF)> onRowMenu;
+    // The section was renamed in place.
+    std::function<void(const std::string& from, const std::string& to)> onRename;
     double heightForWidth(double) const override
     {
-        if (m_collapsed)
+        if (m_collapsed && m_showHeader)
             return kSectionHeader + 12;
-        return kSectionHeader + 12 + double(m_rows.size()) * kRowHeight + kRowHeight + 14;
+        return contentTop() + double(m_rows.size()) * kRowHeight + kRowHeight + 14;
     }
 
 protected:
@@ -455,7 +554,9 @@ protected:
     {
         const RectF rect = localRect();
         m_title->setGeometry({0, 0, std::max(0.0, rect.width - 30), kSectionHeader});
-        double y = kSectionHeader + 12;
+        m_title->setVisible(m_showHeader);
+        m_editor->setGeometry({0, (kSectionHeader - 30) / 2, std::max(0.0, rect.width - 30), 30});
+        double y = contentTop();
         for (ItemRow* item : m_items) {
             item->setGeometry({0, y, rect.width, kRowHeight});
             y += kRowHeight;
@@ -465,21 +566,23 @@ protected:
     {
         const auto& theme = ui::Theme::current();
         const RectF rect = localRect();
-        painter.drawHorizontalLine(0, kSectionHeader + 4, rect.width, theme.text.withAlpha(0.09), 1);
-        const double side = 16;
-        const RectF chevron {rect.width - side - 2, 8, side, side};
-        if (m_collapsed) {
-            painter.save();
-            painter.rotate(180, {chevron.x + side / 2, chevron.y + side / 2});
-            glyphs::draw(painter, "chevron-down", chevron, theme.text.withAlpha(0.42), 1.8);
-            painter.restore();
-        } else {
-            glyphs::draw(painter, "chevron-down", chevron, theme.text.withAlpha(0.42), 1.8);
+        if (m_showHeader) {
+            painter.drawHorizontalLine(0, kSectionHeader + 4, rect.width, theme.text.withAlpha(0.09), 1);
+            const double side = 16;
+            const RectF chevron {rect.width - side - 2, 8, side, side};
+            if (m_collapsed) {
+                painter.save();
+                painter.rotate(180, {chevron.x + side / 2, chevron.y + side / 2});
+                glyphs::draw(painter, "chevron-down", chevron, theme.text.withAlpha(0.42), 1.8);
+                painter.restore();
+            } else {
+                glyphs::draw(painter, "chevron-down", chevron, theme.text.withAlpha(0.42), 1.8);
+            }
         }
         if (m_collapsed)
             return;
         // The empty circle under the last row: add another reminder here.
-        const double addTop = kSectionHeader + 12 + double(m_rows.size()) * kRowHeight;
+        const double addTop = contentTop() + double(m_rows.size()) * kRowHeight;
         const RectF box {4, addTop + (kRowHeight - 20) / 2, 20, 20};
         const Color ink = theme.text.withAlpha(isHovered() ? 0.34 : 0.16);
         painter.strokeRoundedRect(box, 10, ink, 1);
@@ -487,7 +590,11 @@ protected:
     void hoverChanged() override { requestPaint(); }
     void pointerRelease(const ui::PointerEvent& event) override
     {
-        if (event.position.y <= kSectionHeader) {
+        if (m_showHeader && event.position.y <= kSectionHeader) {
+            if (event.clickCount >= 2) {
+                beginRename();
+                return;
+            }
             m_collapsed = !m_collapsed;
             updateVisibility();
             requestLayout();
@@ -495,12 +602,41 @@ protected:
                 onCollapsed(m_collapsed);
             return;
         }
-        const double addTop = kSectionHeader + 12 + double(m_rows.size()) * kRowHeight;
+        const double addTop = contentTop() + double(m_rows.size()) * kRowHeight;
         if (event.position.y >= addTop)
             m_owner.addItem(m_listId, m_sectionName);
     }
 
+public:
+    const std::string& listId() const { return m_listId; }
+
 private:
+    double contentTop() const { return m_showHeader ? kSectionHeader + 12 : 8; }
+    void beginRename()
+    {
+        m_editor->setText(m_sectionName);
+        m_title->setVisible(false);
+        m_editor->setVisible(true);
+        m_editor->setFocus();
+        m_editor->selectAll();
+        m_renaming = true;
+    }
+    void commitRename()
+    {
+        if (!m_renaming)
+            return;
+        m_renaming = false;
+        const std::string value = m_editor->text();
+        m_editor->setVisible(false);
+        m_title->setVisible(true);
+        if (value.empty() || value == m_sectionName)
+            return;
+        const std::string before = m_sectionName;
+        m_sectionName = value;
+        if (onRename)
+            onRename(before, value);
+    }
+
     void updateVisibility()
     {
         for (ItemRow* item : m_items)
@@ -513,7 +649,10 @@ private:
     std::vector<RowRef> m_rows;
     std::vector<ItemRow*> m_items;
     bool m_collapsed;
+    bool m_showHeader;
+    bool m_renaming = false;
     Label* m_title = nullptr;
+    ui::TextField* m_editor = nullptr;
 };
 
 class SidebarView : public ui::View
@@ -527,11 +666,16 @@ public:
 
     void refresh()
     {
+        // A row can ask for this refresh from inside its own press handler, so
+        // the rows are detached now and freed on the next one: destroying the
+        // row that is still dispatching would pull it out from under the event.
+        m_retired.clear();
         while (!children().empty())
-            takeChild(children().front().get());
+            m_retired.push_back(takeChild(children().front().get()));
         m_cards.clear();
         m_rows.clear();
         m_listsTitle = nullptr;
+        m_addButton = nullptr;
 
         const SmartCounts counts = m_owner.store().counts();
         auto* grid = addChild<ui::View>();
@@ -545,15 +689,33 @@ public:
         m_listsTitle = addChild<Label>("我的列表");
         m_listsTitle->setFontSize(12.5);
         m_listsTitle->setWeight(500);
+        m_listsTitle->setVerticallyCentered(true);
         m_listsTitle->setColor(ui::ColorRecipe{ui::Theme::current().text.withAlpha(0.4)});
+        m_addButton = addChild<GlyphButton>("plus", 13);
+        m_addButton->setName("new-list");
+        m_addButton->setToolTip("新建列表");
+        m_addButton->onClicked = [this] { m_owner.createList(); };
 
         for (const List& list : m_owner.store().lists()) {
             const bool current = m_owner.mode() == RemindersWindow::Mode::List && m_owner.listId() == list.id;
             auto* row = addChild<ListRow>(list, m_owner.store().open(list), current, isShared(list));
             row->onClicked = [this, id = list.id] { m_owner.selectList(id); };
+            row->onRename = [this, id = list.id](const std::string& name) { m_owner.renameList(id, name); };
+            row->onContextMenu = [this, row](ui::PointF at) { showListMenu(row, at); };
             m_rows.push_back(row);
         }
         requestLayout();
+    }
+
+    // Puts the list's row into its editor, for a name that was just created.
+    void beginRename(const std::string& id)
+    {
+        for (ListRow* row : m_rows) {
+            if (row->listId() == id) {
+                row->beginRename();
+                return;
+            }
+        }
     }
 
     double heightForWidth(double) const override { return contentHeight(); }
@@ -578,7 +740,9 @@ protected:
         }
         y += 18;
         if (m_listsTitle) {
-            m_listsTitle->setGeometry({kMargin + 6, y, rect.width - 2 * kMargin, 18});
+            m_listsTitle->setGeometry({kMargin + 6, y, std::max(0.0, rect.width - 2 * kMargin - 40), 18});
+            if (m_addButton)
+                m_addButton->setGeometry({rect.width - kMargin - 20, y - 3, 24, 24});
             y += 25;
         }
         for (ListRow* row : m_rows) {
@@ -588,6 +752,29 @@ protected:
     }
 
 private:
+    void showListMenu(ListRow* row, ui::PointF at)
+    {
+        m_menu = std::make_unique<ui::Menu>();
+        const std::string id = row->listId();
+        const std::string name = row->listName();
+        m_menu->addItem("重命名列表", [this, id] { beginRename(id); });
+        m_menu->addItem("新建分区", [this, id] { m_owner.addSection(id); });
+        m_menu->addSeparator();
+        m_menu->addItem("删除列表", [this, id, name] { confirmDelete(id, name); });
+        m_menu->popupFor(row, 0, RectF{at.x, at.y, 0, 0});
+    }
+
+    void confirmDelete(const std::string& id, const std::string& name)
+    {
+        m_confirm = std::make_unique<ui::ConfirmDialog>(
+            &m_owner.window(), "删除列表",
+            "“" + name + "” 及其中的提醒事项都会被删除，无法撤销。");
+        m_confirm->setConfirmText("删除");
+        m_confirm->setDestructive(true);
+        m_confirm->onAccepted = [this, id] { m_owner.deleteList(id); };
+        m_confirm->show();
+    }
+
     double contentHeight() const
     {
         double height = 10 + 3 * kCardHeight + 2 * kCardGap;
@@ -600,6 +787,65 @@ private:
     std::vector<SmartCard*> m_cards;
     std::vector<ListRow*> m_rows;
     Label* m_listsTitle = nullptr;
+    GlyphButton* m_addButton = nullptr;
+    std::unique_ptr<ui::Menu> m_menu;
+    std::unique_ptr<ui::ConfirmDialog> m_confirm;
+    std::vector<std::unique_ptr<ui::View>> m_retired;
+};
+
+// What a page with nothing on it says.
+class EmptyState : public ui::View
+{
+public:
+    explicit EmptyState(std::string message)
+    {
+        setName("empty-state");
+        m_title = addChild<Label>(std::move(message));
+        m_title->setFontSize(15);
+        m_title->setWeight(500);
+        m_title->setTextAlignment(Label::TextAlignment::Center);
+        m_title->setVerticallyCentered(true);
+        m_hint = addChild<Label>("点这里，或按 + 添加一条");
+        m_hint->setFontSize(12.5);
+        m_hint->setTextAlignment(Label::TextAlignment::Center);
+        m_hint->setVerticallyCentered(true);
+        m_hint->setColor(ui::ColorRecipe{ui::Theme::current().text.withAlpha(0.42)});
+        setTracksHover(true);
+        setCursorShape(ui::CursorShape::Pointer);
+    }
+
+    // A press anywhere on the page's empty state asks for the first reminder.
+    std::function<void()> onAdd;
+    bool acceptsPointer() const override { return true; }
+    double heightForWidth(double) const override { return 190; }
+    SizeF sizeHint() const override { return {0, 190}; }
+
+protected:
+    void layout() override
+    {
+        const RectF rect = localRect();
+        m_title->setGeometry({0, 84, rect.width, 24});
+        m_hint->setGeometry({0, 110, rect.width, 20});
+    }
+    void pointerRelease(const ui::PointerEvent& event) override
+    {
+        if (localRect().contains(event.position) && onAdd)
+            onAdd();
+    }
+    void paint(Painter& painter) override
+    {
+        const auto& theme = ui::Theme::current();
+        const RectF rect = localRect();
+        const double side = 54;
+        const RectF disc {(rect.width - side) / 2, 22, side, side};
+        painter.fillEllipse(disc, theme.text.withAlpha(isHovered() ? 0.075 : 0.045));
+        glyphs::draw(painter, "check", {disc.x + 17, disc.y + 17, side - 34, side - 34},
+                     theme.text.withAlpha(0.22), 2.0);
+    }
+
+private:
+    Label* m_title = nullptr;
+    Label* m_hint = nullptr;
 };
 
 class DetailView : public ui::View
@@ -613,21 +859,26 @@ public:
         m_title->setFontSize(33);
         m_title->setWeight(700);
         m_title->setElide(Label::Elide::Right);
+        m_title->setVerticallyCentered(true);
         m_count = addChild<Label>();
         m_count->setFontSize(29);
         m_count->setWeight(600);
         m_count->setTextAlignment(Label::TextAlignment::Right);
+        m_count->setVerticallyCentered(true);
         m_completed = addChild<LinkLabel>();
         m_completed->setFontSize(13);
+        m_completed->setVerticallyCentered(true);
         m_completed->setColor(ui::ColorRecipe{ui::Theme::current().text.withAlpha(0.4)});
         m_clear = addChild<LinkLabel>("· 清除");
         m_clear->setFontSize(13);
+        m_clear->setVerticallyCentered(true);
         m_clear->onClicked = [this] {
             m_owner.clearCompleted();
             m_owner.scheduleRefresh();
         };
         m_hide = addChild<LinkLabel>();
         m_hide->setFontSize(13);
+        m_hide->setVerticallyCentered(true);
         m_hide->setTextAlignment(Label::TextAlignment::Right);
         m_hide->onClicked = [this] {
             m_owner.toggleHideCompleted();
@@ -642,9 +893,13 @@ public:
         for (const auto& child : children())
             if (std::find(keep.begin(), keep.end(), child.get()) == keep.end())
                 drop.push_back(child.get());
+        // Rows ask for this refresh from their own handlers: detach now, free
+        // on the next one, so no view is destroyed while it is dispatching.
+        m_retired.clear();
         for (ui::View* view : drop)
-            takeChild(view);
+            m_retired.push_back(takeChild(view));
         m_sections.clear();
+        m_empty = nullptr;
 
         const Color accent = m_owner.accent();
         m_title->setText(m_owner.heading());
@@ -658,8 +913,19 @@ public:
 
         for (auto& entry : buildSections()) {
             SectionBlock* block = entry.second.release();
+            block->onRowMenu = [this, block](int section, int item, ui::View* anchor, ui::PointF at) {
+                showItemMenu(block->listId(), section, item, anchor, at);
+            };
+            block->onRename = [this, block](const std::string& from, const std::string& to) {
+                m_owner.renameSection(block->listId(), from, to);
+            };
             addChild(std::unique_ptr<ui::View>(block));
             m_sections.push_back(block);
+        }
+        if (m_sections.empty()) {
+            const bool searching = !m_owner.search().empty();
+            m_empty = addChild<EmptyState>(searching ? "没有匹配的提醒事项" : "没有提醒事项");
+            m_empty->onAdd = [this] { m_owner.addItemToCurrent(); };
         }
         requestLayout();
         if (ui::View* host = parent())
@@ -669,6 +935,8 @@ public:
     double heightForWidth(double width) const override
     {
         double height = 118;
+        if (m_sections.empty())
+            height += 190;
         for (const SectionBlock* section : m_sections)
             height += section->heightForWidth(std::max(0.0, width - 2 * kPageMargin));
         return height + 40;
@@ -688,6 +956,8 @@ protected:
         m_clear->setGeometry({kPageMargin + 66, y, 70, 22});
         m_hide->setGeometry({kPageMargin + width - 60, y, 60, 22});
         y = 118;
+        if (m_empty)
+            m_empty->setGeometry({kPageMargin, y, width, 190});
         for (SectionBlock* section : m_sections) {
             const double height = section->heightForWidth(width);
             section->setGeometry({kPageMargin, y, width, height});
@@ -705,6 +975,72 @@ protected:
 
 private:
     using BlockEntry = std::pair<std::string, std::unique_ptr<SectionBlock>>;
+
+    // The menu a reminder opens: flag it, date it, move it to another list, or
+    // throw it away.
+    void showItemMenu(const std::string& listId, int section, int item, ui::View* anchor,
+                      ui::PointF at)
+    {
+        const Item* data = m_owner.itemAt(listId, section, item);
+        if (!data)
+            return;
+        m_menu = std::make_unique<ui::Menu>();
+        ui::Menu& menu = *m_menu;
+        const bool flagged = data->flagged;
+        const bool done = data->done;
+        menu.addItem(flagged ? "移除旗标" : "标记旗标", [this, listId, section, item] {
+            m_owner.toggleFlag(listId, section, item);
+        });
+        menu.addSeparator();
+        menu.addItem("今天到期", [this, listId, section, item] {
+            m_owner.setDue(listId, section, item, Store::isoDay(0));
+        });
+        menu.addItem("明天到期", [this, listId, section, item] {
+            m_owner.setDue(listId, section, item, Store::isoDay(1));
+        });
+        menu.addItem("一周后到期", [this, listId, section, item] {
+            m_owner.setDue(listId, section, item, Store::isoDay(7));
+        });
+        menu.addItem("无到期日", [this, listId, section, item] {
+            m_owner.setDue(listId, section, item, std::string());
+        });
+        std::vector<const List*> others;
+        for (const List& candidate : m_owner.store().lists())
+            if (candidate.id != listId)
+                others.push_back(&candidate);
+        if (!others.empty()) {
+            menu.addSeparator();
+            ui::Menu* move = menu.addSubmenu("移动到");
+            for (const List* target : others)
+                move->addItem(target->name, [this, listId, section, item, id = target->id] {
+                    m_owner.moveItem(listId, section, item, id);
+                });
+        }
+        menu.addSeparator();
+        menu.addItem(done ? "删除已完成提醒事项" : "删除提醒事项", [this, listId, section, item] {
+            m_owner.removeItem(listId, section, item);
+        });
+        menu.popupFor(anchor, 0, RectF{at.x, at.y, 0, 0});
+    }
+
+    // The page order the toolbar asks for; the store keeps its own order.
+    void sortRows(const List& list, std::vector<SectionBlock::RowRef>& rows) const
+    {
+        const RemindersWindow::Sort sort = m_owner.sort();
+        if (sort == RemindersWindow::Sort::Manual)
+            return;
+        std::stable_sort(rows.begin(), rows.end(), [&](const SectionBlock::RowRef& a,
+                                                       const SectionBlock::RowRef& b) {
+            const Item& left = list.sections[size_t(a.section)].items[size_t(a.item)];
+            const Item& right = list.sections[size_t(b.section)].items[size_t(b.item)];
+            if (sort == RemindersWindow::Sort::Title)
+                return lowered(left.title) < lowered(right.title);
+            // Soonest first, the reminders with no date last.
+            if (left.due.empty() != right.due.empty())
+                return !left.due.empty();
+            return left.due < right.due;
+        });
+    }
 
     int headingCount() const
     {
@@ -744,12 +1080,19 @@ private:
                         continue;
                     rows.push_back({int(s), int(i)});
                 }
-                if (rows.empty())
+                // A section emptied by the search or by hiding what is done
+                // drops out; one that is simply empty stays, so its circle is
+                // there to add into.
+                if (rows.empty() && !section.items.empty())
                     continue;
+                sortRows(*list, rows);
                 const std::string key = list->id + "/" + std::to_string(s);
+                // One section named after the list is the list, not a part of
+                // it: drawing its name again under the page title says nothing.
+                const bool showHeader = !(list->sections.size() == 1 && section.name == list->name);
                 blocks.push_back({key, std::make_unique<SectionBlock>(
                                             m_owner, list->id, section.name, std::move(rows),
-                                            m_collapsed[key])});
+                                            m_collapsed[key], showHeader)});
             }
             return blocks;
         }
@@ -775,6 +1118,7 @@ private:
         }
         for (auto& [key, rows] : grouped) {
             const List* list = owners[key];
+            sortRows(*list, rows);
             blocks.push_back({key, std::make_unique<SectionBlock>(
                                         m_owner, list->id, titles[key], std::move(rows),
                                         m_collapsed[key])});
@@ -789,7 +1133,10 @@ private:
     LinkLabel* m_clear = nullptr;
     LinkLabel* m_hide = nullptr;
     std::vector<SectionBlock*> m_sections;
+    EmptyState* m_empty = nullptr;
     std::map<std::string, bool> m_collapsed;
+    std::unique_ptr<ui::Menu> m_menu;
+    std::vector<std::unique_ptr<ui::View>> m_retired;
 };
 
 class HeaderBar : public ui::View
@@ -802,10 +1149,14 @@ public:
         m_title = addChild<Label>("提醒事项");
         m_title->setFontSize(13.5);
         m_title->setWeight(600);
+        m_title->setVerticallyCentered(true);
         m_title->setColor(ui::ColorRecipe{ui::Theme::current().text.withAlpha(0.72)});
 
-        for (const char* glyph : {"gear", "share", "sort", "plus"}) {
-            auto* button = addChild<GlyphButton>(glyph, 16);
+        const char* kGlyphs[] = {"gear", "share", "sort", "plus"};
+        const char* kTips[] = {"设置", "复制列表", "排序", "新建提醒事项"};
+        for (size_t i = 0; i < 4; ++i) {
+            auto* button = addChild<GlyphButton>(kGlyphs[i], 16);
+            button->setToolTip(kTips[i]);
             m_buttons.push_back(button);
         }
         m_search = addChild<ui::TextField>();
@@ -814,6 +1165,9 @@ public:
         m_search->setFontSize(13);
         m_search->setTextMargins(24, 0);
         m_search->onTextChanged = [this] { m_owner.setSearch(m_search->text()); };
+        m_buttons[0]->onClicked = [this] { showSettingsMenu(); };
+        m_buttons[1]->onClicked = [this] { ui::Clipboard::setText(m_owner.pageAsText()); };
+        m_buttons[2]->onClicked = [this] { showSortMenu(); };
         m_buttons[3]->onClicked = [this] { m_owner.addItemToCurrent(); };
     }
 
@@ -851,11 +1205,64 @@ protected:
     }
 
 private:
+    void showSettingsMenu()
+    {
+        m_menu = std::make_unique<ui::Menu>();
+        ui::Menu& menu = *m_menu;
+        menu.addItem("新建列表", [this] { m_owner.createList(); });
+        const bool onList = m_owner.mode() == RemindersWindow::Mode::List;
+        if (onList)
+            menu.addItem("新建分区", [this] { m_owner.addSection(m_owner.listId()); });
+        menu.addSeparator();
+        const size_t hide = menu.addItem("隐藏已完成", [this] { m_owner.toggleHideCompleted(); });
+        menu.setItemChecked(hide, m_owner.hideCompleted());
+        if (onList) {
+            menu.addItem("清除已完成", [this] {
+                m_owner.clearCompleted();
+                m_owner.refresh();
+            });
+            menu.addSeparator();
+            menu.addItem("删除当前列表", [this] { confirmDeleteCurrent(); });
+        }
+        menu.popupFor(m_buttons[0], 4);
+    }
+    void confirmDeleteCurrent()
+    {
+        const Reminders::List* list = m_owner.store().list(m_owner.listId());
+        if (!list)
+            return;
+        m_confirm = std::make_unique<ui::ConfirmDialog>(
+            &m_owner.window(), "删除列表",
+            "“" + list->name + "” 及其中的提醒事项都会被删除，无法撤销。");
+        m_confirm->setConfirmText("删除");
+        m_confirm->setDestructive(true);
+        m_confirm->onAccepted = [this] { m_owner.deleteList(m_owner.listId()); };
+        m_confirm->show();
+    }
+
+    void showSortMenu()
+    {
+        m_menu = std::make_unique<ui::Menu>();
+        ui::Menu& menu = *m_menu;
+        const std::pair<const char*, RemindersWindow::Sort> kOrders[] = {
+            {"默认顺序", RemindersWindow::Sort::Manual},
+            {"按名称", RemindersWindow::Sort::Title},
+            {"按到期日", RemindersWindow::Sort::Due},
+        };
+        for (const auto& [label, order] : kOrders) {
+            const size_t row = menu.addItem(label, [this, order] { m_owner.setSort(order); });
+            menu.setItemChecked(row, m_owner.sort() == order);
+        }
+        menu.popupFor(m_buttons[2], 4);
+    }
+
     RemindersWindow& m_owner;
     Label* m_title = nullptr;
     std::vector<GlyphButton*> m_buttons;
     ui::TextField* m_search = nullptr;
     RectF m_pill;
+    std::unique_ptr<ui::Menu> m_menu;
+    std::unique_ptr<ui::ConfirmDialog> m_confirm;
 };
 
 class Root : public ui::View
@@ -928,15 +1335,38 @@ protected:
         if (m_detailScroll)
             m_detailScroll->setGeometry({kSidebarWidth, kHeaderHeight, std::max(0.0, rect.width - kSidebarWidth),
                                          body});
+        // The sidebar's blur goes to the window so the compositor blurs the
+        // desktop under it; the platform asks for the region in window
+        // coordinates, which is what the root's own rect is here.
+        if (ui::Window* surface = window()) {
+            // Asking for a blur repaints, so ask only when it moved: a layout
+            // pass that changed nothing must not start a frame of its own.
+            const RectF blur = surface->backgroundGlassAvailable()
+                ? RectF{0, 0, std::min(kSidebarWidth, rect.width), rect.height}
+                : RectF{};
+            const bool glass = surface->backgroundGlassAvailable();
+            const double radius = glass ? ui::Theme::current().windowRadius : 0;
+            if (blur != m_blurRect || radius != m_blurRadius) {
+                m_blurRect = blur;
+                m_blurRadius = radius;
+                surface->setBackgroundBlur(blur, radius);
+            }
+        }
     }
     void paint(Painter& painter) override
     {
         const auto& theme = ui::Theme::current();
         const RectF rect = localRect();
-        painter.fillRect({0, kHeaderHeight, kSidebarWidth, rect.height - kHeaderHeight},
-                         theme.secondBackground);
-        painter.drawVerticalLine(kSidebarWidth, kHeaderHeight, rect.height - kHeaderHeight,
-                                 theme.text.withAlpha(0.09), 1);
+        const double side = std::min(kSidebarWidth, rect.width);
+        const bool glass = window() && window()->backgroundGlassAvailable();
+        // As the other Lingmo apps draw it: the content plane is opaque, the
+        // sidebar is a high-transparency tint over the window's glass, and a
+        // single hairline parts them. Both run the full height, so the
+        // translucent header overlays them instead of becoming a band of its
+        // own — which is what made the top-left corner look cut off.
+        painter.fillRect({side, 0, rect.width - side, rect.height}, theme.background);
+        painter.fillRect({0, 0, side, rect.height}, theme.secondBackground.withAlpha(glass ? 0.80 : 1.0));
+        painter.fillRect({side, 0, 1, rect.height}, theme.text.withAlpha(0.08));
     }
 
 private:
@@ -947,6 +1377,8 @@ private:
     ScrollView* m_detailScroll = nullptr;
     SidebarView* m_sidebar = nullptr;
     DetailView* m_detail = nullptr;
+    RectF m_blurRect;
+    double m_blurRadius = 0;
 };
 
 // ---- the window -------------------------------------------------------
@@ -959,7 +1391,26 @@ RemindersWindow::RemindersWindow()
     m_window->setTitle("提醒事项");
     m_window->setMinimumSize({880, 560});
     m_window->resize({1060, 840});
-    m_window->setBackgroundColor(theme.background);
+
+    // A glass window with a blurred sidebar, as the other Lingmo apps do: the
+    // sidebar tints the desktop behind it instead of sitting on an opaque
+    // plate. Without a compositor that can draw glass, fall back to the plain
+    // background.
+    if (m_window->backgroundGlassAvailable()) {
+        m_window->setBackgroundColor(ui::Color{0, 0, 0, 0});
+        ui::GlassMaterial material;
+        material.blurSigma = 20;
+        if (theme.darkMode) {
+            material.tintRed = 0.18;
+            material.tintGreen = 0.18;
+            material.tintBlue = 0.20;
+        }
+        m_window->setBackgroundGlass(material);
+        m_window->setTranslucentSubpixelText(false);
+    } else {
+        m_window->setBackgroundGlass(std::nullopt);
+        m_window->setBackgroundColor(theme.background);
+    }
 
     if (const List* first = m_store->lists().empty() ? nullptr : &m_store->lists().front())
         m_listId = first->id;
@@ -1052,6 +1503,23 @@ void RemindersWindow::toggleItem(const std::string& listId, int section, int ite
     scheduleRefresh();
 }
 
+void RemindersWindow::toggleFlag(const std::string& listId, int section, int item)
+{
+    const Item* data = itemAt(listId, section, item);
+    if (!data)
+        return;
+    m_store->setFlagged(listId, section, item, !data->flagged);
+    m_store->save();
+    scheduleRefresh();
+}
+
+void RemindersWindow::setDue(const std::string& listId, int section, int item, const std::string& due)
+{
+    m_store->setDue(listId, section, item, due);
+    m_store->save();
+    scheduleRefresh();
+}
+
 void RemindersWindow::addItem(const std::string& listId, const std::string& section)
 {
     m_store->addItem(listId, section, std::string());
@@ -1063,8 +1531,8 @@ void RemindersWindow::addItemToCurrent()
 {
     if (m_mode == Mode::List) {
         const List* list = m_store->list(m_listId);
-        if (list && !list->sections.empty())
-            addItem(list->id, list->sections.front().name);
+        if (list)
+            addItem(list->id, list->sections.empty() ? list->name : list->sections.front().name);
         return;
     }
     const std::vector<Store::Entry> entries = m_store->entries(m_smart);
@@ -1088,15 +1556,33 @@ void RemindersWindow::renameItem(const std::string& listId, int section, int ite
 
 void RemindersWindow::removeItem(const std::string& listId, int section, int item)
 {
-    List* list = m_store->list(listId);
-    if (!list || section < 0 || size_t(section) >= list->sections.size())
-        return;
-    auto& items = list->sections[size_t(section)].items;
-    if (item < 0 || size_t(item) >= items.size())
-        return;
-    items.erase(items.begin() + item);
+    m_store->removeItem(listId, section, item);
     m_store->save();
     scheduleRefresh();
+}
+
+void RemindersWindow::moveItem(const std::string& listId, int section, int item,
+                               const std::string& toListId)
+{
+    m_store->moveItem(listId, section, item, toListId);
+    m_store->save();
+    scheduleRefresh();
+}
+
+void RemindersWindow::renameSection(const std::string& listId, const std::string& from,
+                                    const std::string& to)
+{
+    List* list = m_store->list(listId);
+    if (!list || to.empty())
+        return;
+    for (Section& section : list->sections) {
+        if (section.name == from) {
+            section.name = to;
+            m_store->save();
+            scheduleRefresh();
+            return;
+        }
+    }
 }
 
 void RemindersWindow::clearCompleted()
@@ -1105,6 +1591,111 @@ void RemindersWindow::clearCompleted()
         return;
     m_store->clearCompleted(m_listId);
     m_store->save();
+}
+
+void RemindersWindow::createList()
+{
+    const std::string id = m_store->addList("新建列表");
+    m_store->save();
+    m_mode = Mode::List;
+    m_listId = id;
+    m_search.clear();
+    if (m_root)
+        m_root->setSearchText({});
+    refresh();
+    // The name is only a placeholder until it is typed over.
+    if (m_root && m_root->sidebar())
+        m_root->sidebar()->beginRename(id);
+}
+
+void RemindersWindow::renameList(const std::string& id, const std::string& name)
+{
+    m_store->renameList(id, name);
+    m_store->save();
+    refresh();
+}
+
+void RemindersWindow::deleteList(const std::string& id)
+{
+    const bool wasCurrent = m_mode == Mode::List && m_listId == id;
+    if (!m_store->removeList(id))
+        return;
+    m_store->save();
+    if (wasCurrent) {
+        m_mode = Mode::List;
+        m_listId = m_store->lists().empty() ? std::string() : m_store->lists().front().id;
+    }
+    refresh();
+}
+
+void RemindersWindow::addSection(const std::string& listId)
+{
+    List* list = m_store->list(listId);
+    if (!list)
+        return;
+    // A new section needs a name before it can hold anything; the first
+    // reminder in it is added empty so the editor opens on the name.
+    std::string name = "新分区";
+    for (int suffix = 2; std::any_of(list->sections.begin(), list->sections.end(),
+                                     [&](const Section& section) { return section.name == name; });
+         ++suffix)
+        name = "新分区 " + std::to_string(suffix);
+    m_store->addSection(listId, name);
+    m_store->save();
+    refresh();
+}
+
+void RemindersWindow::setSort(Sort sort)
+{
+    if (m_sort == sort)
+        return;
+    m_sort = sort;
+    if (m_detail)
+        m_detail->refresh();
+}
+
+std::string RemindersWindow::pageAsText() const
+{
+    std::string text = heading();
+    text += "\n";
+    int openCount = 0;
+    if (m_mode == Mode::List) {
+        const List* list = m_store->list(m_listId);
+        if (!list)
+            return text;
+        for (const Section& section : list->sections) {
+            bool named = false;
+            for (const Item& item : section.items) {
+                if (m_hideCompleted && item.done)
+                    continue;
+                if (!named && !section.name.empty()) {
+                    text += "\n" + section.name + "\n";
+                    named = true;
+                }
+                text += item.done ? "[x] " : "[ ] ";
+                text += item.title;
+                if (!item.due.empty())
+                    text += " (" + item.due + ")";
+                text += "\n";
+                if (!item.done)
+                    ++openCount;
+            }
+        }
+    } else {
+        for (const Store::Entry& entry : m_store->entries(m_smart)) {
+            if (m_hideCompleted && entry.item->done)
+                continue;
+            text += entry.item->done ? "[x] " : "[ ] ";
+            text += entry.item->title;
+            if (!entry.item->due.empty())
+                text += " (" + entry.item->due + ")";
+            text += "\n";
+            if (!entry.item->done)
+                ++openCount;
+        }
+    }
+    text += "\n" + std::to_string(openCount) + " 项未完成";
+    return text;
 }
 
 void RemindersWindow::refresh()

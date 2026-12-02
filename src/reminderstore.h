@@ -91,11 +91,27 @@ public:
 
     void setDone(const std::string& listId, int section, int item, bool done);
     void setFlagged(const std::string& listId, int section, int item, bool flagged);
+    // An empty due date takes the reminder off the schedule.
+    void setDue(const std::string& listId, int section, int item, const std::string& due);
+    void removeItem(const std::string& listId, int section, int item);
+    // Appends the reminder to the first section of another list, keeping its
+    // flags and its due date.
+    void moveItem(const std::string& listId, int section, int item, const std::string& toListId);
     // Empties the finished reminders of a list; returns how many went.
     int clearCompleted(const std::string& listId);
     // Appends a reminder to a section, creating the section when it is new.
     void addItem(const std::string& listId, const std::string& section, const std::string& title,
                  const std::string& emoji = {});
+
+    // A new list with an unused id, named `name`. Returns its id.
+    std::string addList(const std::string& name);
+    void renameList(const std::string& id, const std::string& name);
+    bool removeList(const std::string& id);
+    // Appends a section, or does nothing when the list already has that name.
+    void addSection(const std::string& listId, const std::string& name);
+
+    // Today plus `daysAhead`, as "YYYY-MM-DD".
+    static std::string isoDay(int daysAhead);
 
     std::string toJson(bool indented = true) const;
     // Writes to the data directory; false when it could not.

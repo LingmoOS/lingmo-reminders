@@ -48,14 +48,38 @@ public:
     void setSearch(const std::string& text);
     void toggleHideCompleted();
 
+    // How the page orders its sections. The order is a view setting, so it is
+    // not written to the store.
+    enum class Sort {
+        Manual,
+        Title,
+        Due,
+    };
+    Sort sort() const { return m_sort; }
+    void setSort(Sort sort);
+
     // Edits the store, then refreshes both panes.
     void toggleItem(const std::string& listId, int section, int item);
+    void toggleFlag(const std::string& listId, int section, int item);
+    void setDue(const std::string& listId, int section, int item, const std::string& due);
     void addItem(const std::string& listId, const std::string& section);
     // The plus in the toolbar: a new reminder in what the page shows.
     void addItemToCurrent();
     void renameItem(const std::string& listId, int section, int item, const std::string& title);
     void removeItem(const std::string& listId, int section, int item);
+    void moveItem(const std::string& listId, int section, int item, const std::string& toListId);
+    void renameSection(const std::string& listId, const std::string& from, const std::string& to);
     void clearCompleted();
+
+    // Lists: a new one, a rename, or removing one with everything in it.
+    void createList();
+    void renameList(const std::string& id, const std::string& name);
+    void deleteList(const std::string& id);
+    // Appends an empty section and opens it for a name.
+    void addSection(const std::string& listId);
+
+    // The page as plain text, for the share button.
+    std::string pageAsText() const;
     // Rebuilds both panes from the store.
     void refresh();
     // The same, once the current event has been delivered: a row may be in the
@@ -85,6 +109,7 @@ private:
     Smart m_smart = Smart::Today;
     std::string m_search;
     bool m_hideCompleted = false;
+    Sort m_sort = Sort::Manual;
 };
 
 } // namespace Reminders

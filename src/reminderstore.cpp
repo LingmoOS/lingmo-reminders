@@ -360,6 +360,44 @@ void Store::setFlagged(const std::string& listId, int section, int item, bool fl
     items[size_t(item)].flagged = flagged;
 }
 
+void Store::setDue(const std::string& listId, int section, int item, const std::string& due)
+{
+    List* target = list(listId);
+    if (!target || section < 0 || size_t(section) >= target->sections.size())
+        return;
+    auto& items = target->sections[size_t(section)].items;
+    if (item < 0 || size_t(item) >= items.size())
+        return;
+    items[size_t(item)].due = due;
+}
+
+void Store::removeItem(const std::string& listId, int section, int item)
+{
+    List* target = list(listId);
+    if (!target || section < 0 || size_t(section) >= target->sections.size())
+        return;
+    auto& items = target->sections[size_t(section)].items;
+    if (item < 0 || size_t(item) >= items.size())
+        return;
+    items.erase(items.begin() + item);
+}
+
+void Store::moveItem(const std::string& listId, int section, int item, const std::string& toListId)
+{
+    List* from = list(listId);
+    List* to = list(toListId);
+    if (!from || !to || from == to || section < 0 || size_t(section) >= from->sections.size())
+        return;
+    auto& items = from->sections[size_t(section)].items;
+    if (item < 0 || size_t(item) >= items.size())
+        return;
+    const Item moved = items[size_t(item)];
+    items.erase(items.begin() + item);
+    if (to->sections.empty())
+        to->sections.push_back({std::string(), {}});
+    to->sections.front().items.push_back(moved);
+}
+
 int Store::clearCompleted(const std::string& listId)
 {
     List* target = list(listId);
@@ -390,6 +428,65 @@ void Store::addItem(const std::string& listId, const std::string& section,
     }
     target->sections.push_back({section, {{.title = title, .emoji = emoji}}});
 }
+
+std::string Store::addList(const std::string& name)
+{
+    // The tiles cycle through this palette, so a new list never lands on the
+    // same colour as the one before it.
+    static const char* kColors[] = {"#2F8BF5", "#F2557F", "#8E6BD9", "#F1A45F",
+                                    "#43B581", "#5C9BD6", "#E2574C", "#8A6A4F"};
+    static const char* kIcons[] = {"list", "heart", "star", "tent",
+                                   "book", "sun", "bubble", "people"};
+    constexpr size_t kCount = sizeof(kColors) / sizeof(kColors[0]);
+
+    const std::string base = "list-" + std::to_string(std::time(nullptr));
+    std::string id = base;
+    for (int suffix = 2; list(id); ++suffix)
+        id = base + "-" + std::to_string(suffix);
+
+    List created;
+    created.id = id;
+    created.name = name;
+    created.color = kColors[m_lists.size() % kCount];
+    created.icon = kIcons[m_lists.size() % kCount];
+    // No section yet: the first reminder makes one, named after the list.
+    m_lists.push_back(std::move(created));
+    return id;
+}
+
+void Store::renameList(const std::string& id, const std::string& name)
+{
+    if (name.empty())
+        return;
+    List* target = list(id);
+    if (target)
+        target->name = name;
+}
+
+bool Store::removeList(const std::string& id)
+{
+    const auto found = std::find_if(m_lists.begin(), m_lists.end(),
+                                    [&](const List& item) { return item.id == id; });
+    if (found == m_lists.end())
+        return false;
+    m_lists.erase(found);
+    return true;
+}
+
+void Store::addSection(const std::string& listId, const std::string& name)
+{
+    if (name.empty())
+        return;
+    List* target = list(listId);
+    if (!target)
+        return;
+    for (const Section& section : target->sections)
+        if (section.name == name)
+            return;
+    target->sections.push_back({name, {}});
+}
+
+std::string Store::isoDay(int daysAhead) { return isoTomorrow(daysAhead); }
 
 std::string Store::path()
 {
