@@ -1,0 +1,7 @@
+lingmo-reminders (1.0.0) unstable; urgency=medium
+
+  * Initial release: smart lists over every reminder, lists of sections and
+    tickable reminders with flags, due dates and a moving order, and a toolbar
+    that searches, sorts and copies the page as text.
+
+ -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 03:25:00 +0800
