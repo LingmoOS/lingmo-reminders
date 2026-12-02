@@ -93,6 +93,8 @@ public:
     void setFlagged(const std::string& listId, int section, int item, bool flagged);
     // An empty due date takes the reminder off the schedule.
     void setDue(const std::string& listId, int section, int item, const std::string& due);
+    // An empty name leaves the reminder unassigned.
+    void setAssignee(const std::string& listId, int section, int item, const std::string& name);
     void removeItem(const std::string& listId, int section, int item);
     // Appends the reminder to the first section of another list, keeping its
     // flags and its due date.
@@ -107,11 +109,22 @@ public:
     std::string addList(const std::string& name);
     void renameList(const std::string& id, const std::string& name);
     bool removeList(const std::string& id);
+    // Swaps the list with the one `delta` places along; false at an end.
+    bool moveList(const std::string& id, int delta);
     // Appends a section, or does nothing when the list already has that name.
     void addSection(const std::string& listId, const std::string& name);
+    // Drops a section and everything in it.
+    void removeSection(const std::string& listId, const std::string& name);
 
     // Today plus `daysAhead`, as "YYYY-MM-DD".
     static std::string isoDay(int daysAhead);
+
+    // The view's own settings, kept beside the reminders: how the page is
+    // ordered and whether finished ones are left out.
+    int sortOrder() const { return m_sortOrder; }
+    void setSortOrder(int order) { m_sortOrder = order; }
+    bool hideCompleted() const { return m_hideCompleted; }
+    void setHideCompleted(bool hide) { m_hideCompleted = hide; }
 
     std::string toJson(bool indented = true) const;
     // Writes to the data directory; false when it could not.
@@ -121,6 +134,8 @@ public:
 
 private:
     std::vector<List> m_lists;
+    int m_sortOrder = 0;
+    bool m_hideCompleted = false;
     bool m_persistent = false;
 };
 

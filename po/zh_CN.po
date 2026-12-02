@@ -1,0 +1,205 @@
+# Chinese (simplified) translation for lingmo-reminders.
+# This file is distributed under the same license as the package.
+msgid ""
+msgstr ""
+"Project-Id-Version: lingmo-reminders\n"
+"Report-Msgid-Bugs-To: https://github.com/LingmoOS\n"
+"POT-Creation-Date: 2026-12-03 03:35+0800\n"
+"PO-Revision-Date: 2026-12-03 03:35+0800\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: src/reminderswindow.cpp
+msgid "Today"
+msgstr "今天"
+
+#: src/reminderswindow.cpp
+msgid "Scheduled"
+msgstr "计划"
+
+#: src/reminderswindow.cpp
+msgid "All"
+msgstr "全部"
+
+#: src/reminderswindow.cpp
+msgid "Flagged"
+msgstr "旗标"
+
+#: src/reminderswindow.cpp
+msgid "Completed"
+msgstr "已完成"
+
+#: src/reminderswindow.cpp
+msgid "Assigned"
+msgstr "已分配"
+
+#: src/reminderswindow.cpp
+msgid "My Lists"
+msgstr "我的列表"
+
+#: src/reminderswindow.cpp
+msgid "New List"
+msgstr "新建列表"
+
+#: src/reminderswindow.cpp
+msgid "Rename List"
+msgstr "重命名列表"
+
+#: src/reminderswindow.cpp
+msgid "New Section"
+msgstr "新建分区"
+
+#: src/reminderswindow.cpp
+msgid "Move Up"
+msgstr "上移"
+
+#: src/reminderswindow.cpp
+msgid "Move Down"
+msgstr "下移"
+
+#: src/reminderswindow.cpp
+msgid "Delete List"
+msgstr "删除列表"
+
+#: src/reminderswindow.cpp
+#, python-brace-format
+msgid "“{name}” and its reminders will be deleted. This cannot be undone."
+msgstr "“{name}” 及其中的提醒事项都会被删除，无法撤销。"
+
+#: src/reminderswindow.cpp
+msgid "Delete"
+msgstr "删除"
+
+#: src/reminderswindow.cpp
+msgid "Click here, or press + to add one"
+msgstr "点这里，或按 + 添加一条"
+
+#: src/reminderswindow.cpp
+msgid "Clear"
+msgstr "清除"
+
+#: src/reminderswindow.cpp
+msgid "Show"
+msgstr "显示"
+
+#: src/reminderswindow.cpp
+msgid "Hide"
+msgstr "隐藏"
+
+#: src/reminderswindow.cpp
+#, python-brace-format
+msgid "{n} completed"
+msgstr "{n} 项已完成"
+
+#: src/reminderswindow.cpp
+msgid "No matching reminders"
+msgstr "没有匹配的提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "No Reminders"
+msgstr "没有提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "Remove Flag"
+msgstr "移除旗标"
+
+#: src/reminderswindow.cpp
+msgid "Flag"
+msgstr "标记旗标"
+
+#: src/reminderswindow.cpp
+msgid "Due Today"
+msgstr "今天到期"
+
+#: src/reminderswindow.cpp
+msgid "Due Tomorrow"
+msgstr "明天到期"
+
+#: src/reminderswindow.cpp
+msgid "Due in a Week"
+msgstr "一周后到期"
+
+#: src/reminderswindow.cpp
+msgid "No Due Date"
+msgstr "无到期日"
+
+#: src/reminderswindow.cpp
+msgid "Assign to"
+msgstr "分配给"
+
+#: src/reminderswindow.cpp
+msgid "Nobody"
+msgstr "不分配"
+
+#: src/reminderswindow.cpp
+msgid "Move to"
+msgstr "移动到"
+
+#: src/reminderswindow.cpp
+msgid "Delete Reminder"
+msgstr "删除提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "Rename Section"
+msgstr "重命名分区"
+
+#: src/reminderswindow.cpp
+msgid "Delete Section"
+msgstr "删除分区"
+
+#: src/reminderswindow.cpp lingmo-reminders.desktop
+msgid "Reminders"
+msgstr "提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "Settings"
+msgstr "设置"
+
+#: src/reminderswindow.cpp
+msgid "Copy List"
+msgstr "复制列表"
+
+#: src/reminderswindow.cpp
+msgid "Sort"
+msgstr "排序"
+
+#: src/reminderswindow.cpp
+msgid "New Reminder"
+msgstr "新建提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "Search"
+msgstr "搜索"
+
+#: src/reminderswindow.cpp
+msgid "Hide Completed"
+msgstr "隐藏已完成"
+
+#: src/reminderswindow.cpp
+msgid "Clear Completed"
+msgstr "清除已完成"
+
+#: src/reminderswindow.cpp
+msgid "Manual Order"
+msgstr "默认顺序"
+
+#: src/reminderswindow.cpp
+msgid "By Name"
+msgstr "按名称"
+
+#: src/reminderswindow.cpp
+msgid "By Due Date"
+msgstr "按到期日"
+
+#: lingmo-reminders.desktop
+msgid "Task List"
+msgstr "待办事项"
+
+#: lingmo-reminders.desktop
+msgid "Keep track of what is left to do"
+msgstr "记录待办、清单与提醒"

@@ -371,6 +371,17 @@ void Store::setDue(const std::string& listId, int section, int item, const std::
     items[size_t(item)].due = due;
 }
 
+void Store::setAssignee(const std::string& listId, int section, int item, const std::string& name)
+{
+    List* target = list(listId);
+    if (!target || section < 0 || size_t(section) >= target->sections.size())
+        return;
+    auto& items = target->sections[size_t(section)].items;
+    if (item < 0 || size_t(item) >= items.size())
+        return;
+    items[size_t(item)].assignee = name;
+}
+
 void Store::removeItem(const std::string& listId, int section, int item)
 {
     List* target = list(listId);
@@ -473,6 +484,20 @@ bool Store::removeList(const std::string& id)
     return true;
 }
 
+bool Store::moveList(const std::string& id, int delta)
+{
+    const auto found = std::find_if(m_lists.begin(), m_lists.end(),
+                                    [&](const List& item) { return item.id == id; });
+    if (found == m_lists.end() || delta == 0)
+        return false;
+    const auto index = std::distance(m_lists.begin(), found);
+    const auto target = index + delta;
+    if (target < 0 || target >= std::distance(m_lists.begin(), m_lists.end()))
+        return false;
+    std::swap(m_lists[size_t(index)], m_lists[size_t(target)]);
+    return true;
+}
+
 void Store::addSection(const std::string& listId, const std::string& name)
 {
     if (name.empty())
@@ -484,6 +509,16 @@ void Store::addSection(const std::string& listId, const std::string& name)
         if (section.name == name)
             return;
     target->sections.push_back({name, {}});
+}
+
+void Store::removeSection(const std::string& listId, const std::string& name)
+{
+    List* target = list(listId);
+    if (!target)
+        return;
+    target->sections.erase(std::remove_if(target->sections.begin(), target->sections.end(),
+                                          [&](const Section& section) { return section.name == name; }),
+                           target->sections.end());
 }
 
 std::string Store::isoDay(int daysAhead) { return isoTomorrow(daysAhead); }
@@ -507,6 +542,11 @@ Store Store::fromJson(const std::string& text)
     const std::optional<Value> root = Value::parse(text);
     if (!root || !root->isObject())
         return store;
+    const Value& settings = (*root)["settings"];
+    store.m_sortOrder = int(settings["sortOrder"].toInt(0));
+    if (store.m_sortOrder < 0 || store.m_sortOrder > 2)
+        store.m_sortOrder = 0;
+    store.m_hideCompleted = settings["hideCompleted"].toBool(false);
     for (const Value& entry : (*root)["lists"].toArray()) {
         List list;
         list.id = entry["id"].toString();
@@ -570,6 +610,10 @@ std::string Store::toJson(bool indented) const
         lists.append(std::move(entry));
     }
     root.insert("lists", std::move(lists));
+    Value settings = Value::object();
+    settings.insert("sortOrder", int64_t(m_sortOrder));
+    settings.insert("hideCompleted", m_hideCompleted);
+    root.insert("settings", std::move(settings));
     return root.serialize(!indented);
 }
 

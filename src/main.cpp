@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 
+#include "base/i18n.h"
 #include "reminderswindow.h"
 #include "ui/application.h"
 
@@ -22,6 +23,7 @@ int main(int argc, char** argv)
     }
 
     Lingmo::ui::Application app(argc, argv);
+    Lingmo::I18n::setDomain("lingmo-reminders");
     app.setApplicationId("lingmo-reminders");
 
     Reminders::RemindersWindow window;

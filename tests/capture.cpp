@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: 2026 LingmoOS Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <clocale>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
 
+#include <libintl.h>
+
 #include "reminderswindow.h"
 #include "ui/application.h"
 #include "ui/keys.h"
+#include "base/i18n.h"
 #include "ui/test_input.h"
 #include "ui/view.h"
 #include "ui/theme.h"
@@ -25,6 +29,14 @@ int main(int argc, char** argv)
     setenv("XDG_DATA_HOME", data.c_str(), 1);
 
     Lingmo::ui::Application app(argc, argv, Lingmo::ui::Application::Platform::Headless);
+    // The catalog the build wrote, not an installed one: the test must not need
+    // the package to be installed first.
+    Lingmo::I18n::setDomain("lingmo-reminders");
+    bindtextdomain("lingmo-reminders", REMINDERS_LOCALE_DIR);
+    // The reference shots are in English whatever the session language is: a
+    // preview that changed with the machine it ran on would be no reference.
+    setenv("LANGUAGE", "C", 1);
+    setlocale(LC_ALL, "C");
 
     for (bool dark : {false, true}) {
         Lingmo::ui::Theme::setCurrent(dark ? Lingmo::ui::Theme::dark() : Lingmo::ui::Theme::light());
@@ -82,6 +94,12 @@ int main(int argc, char** argv)
             window.setSearch("mil");
             if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-search.png"))
                 return 2;
+            // The search covers every list, not only the one on screen.
+            window.setSearch("sprint");
+            if (window.heading() != "Search")
+                return 6;
+            if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-search-all.png"))
+                return 2;
             window.setSearch("");
             window.refresh();
 
@@ -114,6 +132,11 @@ int main(int argc, char** argv)
                 return 4;
             if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-empty.png"))
                 return 2;
+            // Removing a list takes its reminders with it; the preview does not
+            // keep the one it just made.
+            window.deleteList(created_id);
+            if (window.store().list(created_id))
+                return 8;
 
             // The glass window, as a compositor that can draw glass gives it:
             // the sidebar is a tint over the blurred desktop, not a solid plate.
@@ -128,6 +151,28 @@ int main(int argc, char** argv)
                     return 2;
             }
             Lingmo::ui::TestInput::setGlassAvailable(false);
+
+            // And the same page in Chinese, from the catalog the build made:
+            // proof that the strings really are looked up, not just marked. A
+            // machine without the locale skips it, since the catalogs
+            // themselves are checked by the translations test.
+            setenv("LANGUAGE", "zh_CN", 1);
+            if (setlocale(LC_ALL, "zh_CN.UTF-8")) {
+                if (std::string(Lingmo::I18n::tr("Today")) != "今天"
+                    || std::string(Lingmo::I18n::tr("Search")) != "搜索")
+                    return 7;
+                Reminders::RemindersWindow localized;
+                localized.selectList("groceries");
+                localized.window().setScale(1.0);
+                localized.show();
+                if (!localized.window().grab().savePng(
+                        std::string(argv[1]) + "/reminders-zh_CN.png"))
+                    return 2;
+                unsetenv("LANGUAGE");
+                setlocale(LC_ALL, "C");
+            } else {
+                unsetenv("LANGUAGE");
+            }
         }
     }
     return 0;

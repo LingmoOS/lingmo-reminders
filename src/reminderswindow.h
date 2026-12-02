@@ -46,6 +46,7 @@ public:
     void selectList(const std::string& id);
     void selectSmart(Smart smart);
     void setSearch(const std::string& text);
+    void clearSearch();
     void toggleHideCompleted();
 
     // How the page orders its sections. The order is a view setting, so it is
@@ -62,6 +63,7 @@ public:
     void toggleItem(const std::string& listId, int section, int item);
     void toggleFlag(const std::string& listId, int section, int item);
     void setDue(const std::string& listId, int section, int item, const std::string& due);
+    void assignItem(const std::string& listId, int section, int item, const std::string& name);
     void addItem(const std::string& listId, const std::string& section);
     // The plus in the toolbar: a new reminder in what the page shows.
     void addItemToCurrent();
@@ -69,6 +71,8 @@ public:
     void removeItem(const std::string& listId, int section, int item);
     void moveItem(const std::string& listId, int section, int item, const std::string& toListId);
     void renameSection(const std::string& listId, const std::string& from, const std::string& to);
+    // Drops a section, after a confirmation, with everything inside it.
+    void deleteSection(const std::string& listId, const std::string& name);
     void clearCompleted();
 
     // Lists: a new one, a rename, or removing one with everything in it.
@@ -77,6 +81,8 @@ public:
     void deleteList(const std::string& id);
     // Appends an empty section and opens it for a name.
     void addSection(const std::string& listId);
+    // Swaps the list with its neighbour in the sidebar.
+    void moveList(const std::string& id, int delta);
 
     // The page as plain text, for the share button.
     std::string pageAsText() const;

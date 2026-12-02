@@ -184,6 +184,66 @@ TEST(ReminderStore, ASectionIsAppendedOnce)
     EXPECT_EQ(size_t(5), store.list("groceries")->sections.size());
 }
 
+TEST(ReminderStore, AReminderCanBeGivenToSomeoneAndTakenBack)
+{
+    Store store = Store::sample();
+    EXPECT_EQ(2, store.counts().assigned);
+    store.setAssignee("groceries", 0, 0, "Mei");
+    EXPECT_EQ(3, store.counts().assigned);
+    EXPECT_EQ("Mei", store.list("groceries")->sections[0].items[0].assignee);
+    EXPECT_EQ(3, int(store.entries(Smart::Assigned).size()));
+
+    store.setAssignee("groceries", 0, 0, std::string());
+    EXPECT_EQ(2, store.counts().assigned);
+    EXPECT_TRUE(store.list("groceries")->sections[0].items[0].assignee.empty());
+}
+
+TEST(ReminderStore, ListsMoveOnePlaceAtATime)
+{
+    Store store = Store::sample();
+    ASSERT_EQ("reminders", store.lists()[0].id);
+    ASSERT_EQ("family", store.lists()[1].id);
+
+    EXPECT_TRUE(store.moveList("family", -1));
+    EXPECT_EQ("family", store.lists()[0].id);
+    EXPECT_EQ("reminders", store.lists()[1].id);
+
+    // Nothing moves past either end, and the store says so.
+    EXPECT_FALSE(store.moveList("family", -1));
+    EXPECT_TRUE(store.moveList("family", 1));
+    EXPECT_EQ("reminders", store.lists()[0].id);
+    EXPECT_FALSE(store.moveList("reminders", -1));
+}
+
+TEST(ReminderStore, RemovingASectionTakesItsReminders)
+{
+    Store store = Store::sample();
+    const int before = store.counts().all;
+    const size_t items = store.list("groceries")->sections[0].items.size();
+    store.removeSection("groceries", "Bakery");
+    ASSERT_EQ(size_t(3), store.list("groceries")->sections.size());
+    EXPECT_EQ(0, store.list("groceries")->sections[0].name.compare("Dairy"));
+    EXPECT_EQ(before - int(items), store.counts().all);
+    // A name that is not there changes nothing.
+    store.removeSection("groceries", "Bakery");
+    EXPECT_EQ(size_t(3), store.list("groceries")->sections.size());
+}
+
+TEST(ReminderStore, TheViewSettingsTravelWithTheReminders)
+{
+    Store store = Store::sample();
+    EXPECT_EQ(0, store.sortOrder());
+    EXPECT_FALSE(store.hideCompleted());
+    store.setSortOrder(2);
+    store.setHideCompleted(true);
+
+    const Store read = Store::fromJson(store.toJson());
+    EXPECT_EQ(2, read.sortOrder());
+    EXPECT_TRUE(read.hideCompleted());
+    // An order out of range falls back to the manual one.
+    EXPECT_EQ(0, Store::fromJson(R"({"lists":[],"settings":{"sortOrder":9}})").sortOrder());
+}
+
 TEST(ReminderStore, BrokenJsonLeavesAnEmptyStore)
 {
     const Store store = Store::fromJson("{not json");
