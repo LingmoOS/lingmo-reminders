@@ -1,3 +1,11 @@
+lingmo-reminders (1.2.1) unstable; urgency=medium
+
+  * The desktop entry named an icon that was never installed, so the launcher
+    and the dock fell back to a placeholder. It uses the theme's planner icon
+    now, as the clock uses the theme's clock.
+
+ -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 04:40:00 +0800
+
 lingmo-reminders (1.2.0) unstable; urgency=medium
 
   * The sidebar is drawn with the toolkit's own rows now: its plate, its hover,
