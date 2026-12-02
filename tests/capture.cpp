@@ -253,7 +253,14 @@ int main(int argc, char** argv)
         if (std::string(Lingmo::I18n::tr("Today")) != "今天"
             || std::string(Lingmo::I18n::tr("Search")) != "搜索")
             return 7;
+        // The page a Chinese machine shows on its first run: the store is
+        // seeded here, under this language, so the lists it starts with are
+        // named in it. The shot above worked on a store seeded in English.
+        const std::string chineseData = std::string(argv[1]) + "/data-zh";
+        setenv("XDG_DATA_HOME", chineseData.c_str(), 1);
         Reminders::RemindersWindow localized;
+        if (localized.store().lists().empty() || localized.store().lists().front().name != "提醒事项")
+            return 7;
         localized.selectList("groceries");
         localized.window().setScale(1.0);
         localized.show();

@@ -1,4 +1,18 @@
-lingmo-reminders (1.2.1) unstable; urgency=medium
+lingmo-reminders (1.2.2) unstable; urgency=medium
+
+  * The Chinese page is complete. Every string is translated, and so are the
+    lists and the reminders a new page starts with: they were written in
+    English, so a Chinese machine opened on "Groceries" and "Water the
+    plants". Book titles stay as they were published.
+  * A new list and a new section take their name from the catalog instead of
+    from Chinese written into the code, where an English page would have
+    shown it too.
+  * Wording follows a Chinese desktop: "逾期 3 天" rather than "3 天前到期",
+    "手动排序", "未分配", "添加旗标".
+
+ -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 05:05:00 +0800
+
+lingmo-reminders (1.2.1+lingmo5u1) unstable; urgency=medium
 
   * The desktop entry named an icon that was never installed, so the launcher
     and the dock fell back to a placeholder. It uses the theme's planner icon
@@ -6,7 +20,7 @@ lingmo-reminders (1.2.1) unstable; urgency=medium
 
  -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 04:40:00 +0800
 
-lingmo-reminders (1.2.0) unstable; urgency=medium
+lingmo-reminders (1.2.0+lingmo5u1) unstable; urgency=medium
 
   * The sidebar is drawn with the toolkit's own rows now: its plate, its hover,
     its focus ring, with the system's icons and each list's count.
@@ -17,7 +31,7 @@ lingmo-reminders (1.2.0) unstable; urgency=medium
 
  -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 04:35:00 +0800
 
-lingmo-reminders (1.1.0) unstable; urgency=medium
+lingmo-reminders (1.1.0+lingmo5u1) unstable; urgency=medium
 
   * Repeating reminders: daily, weekdays, weekly, monthly and yearly, with the
     date of the next turn shown on the row.
@@ -29,7 +43,7 @@ lingmo-reminders (1.1.0) unstable; urgency=medium
 
  -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 04:10:00 +0800
 
-lingmo-reminders (1.0.0) unstable; urgency=medium
+lingmo-reminders (1.0.0+lingmo5u1) unstable; urgency=medium
 
   * Initial release: smart lists over every reminder, lists of sections and
     tickable reminders with flags, due dates and a moving order, and a toolbar

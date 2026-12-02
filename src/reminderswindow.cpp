@@ -2134,7 +2134,7 @@ void RemindersWindow::clearCompleted()
 
 void RemindersWindow::createList()
 {
-    const std::string id = m_store->addList("新建列表");
+    const std::string id = m_store->addList(tr("New List"));
     m_store->save();
     m_mode = Mode::List;
     m_listId = id;
@@ -2173,12 +2173,14 @@ void RemindersWindow::addSection(const std::string& listId)
     if (!list)
         return;
     // A new section needs a name before it can hold anything; the first
-    // reminder in it is added empty so the editor opens on the name.
-    std::string name = "新分区";
+    // reminder in it is added empty so the editor opens on the name. The name
+    // is the menu item's, so a page in English says "New Section" and a page
+    // in Chinese says what Chinese says.
+    std::string name = tr("New Section");
     for (int suffix = 2; std::any_of(list->sections.begin(), list->sections.end(),
                                      [&](const Section& section) { return section.name == name; });
          ++suffix)
-        name = "新分区 " + std::to_string(suffix);
+        name = std::string(tr("New Section")) + " " + std::to_string(suffix);
     m_store->addSection(listId, name);
     m_store->save();
     refresh();
