@@ -4,11 +4,14 @@
 #include "reminderswindow.h"
 
 #include <algorithm>
+#include <fstream>
 #include <pwd.h>
 #include <cmath>
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -17,10 +20,13 @@
 #include "duetext.h"
 #include "glyphs.h"
 #include "noticeservice.h"
+#include "ui/about_dialog.h"
 #include "ui/animation.h"
 #include "ui/application.h"
+#include "ui/button.h"
 #include "ui/clipboard.h"
 #include "ui/dialog_window.h"
+#include "ui/file_chooser.h"
 #include "ui/keys.h"
 #include "ui/label.h"
 #include "ui/menu.h"
@@ -31,6 +37,7 @@
 #include "ui/sidebar.h"
 #include "ui/text_field.h"
 #include "ui/theme.h"
+#include "ui/toast.h"
 #include "ui/view.h"
 #include "ui/window.h"
 #include "ui/window_header.h"
@@ -253,8 +260,10 @@ protected:
     {
         const auto& theme = ui::Theme::current();
         const RectF rect = localRect();
-        if (isHovered() || m_pressed)
-            painter.fillRoundedRect(rect, 7, theme.text.withAlpha(m_pressed ? 0.12 : 0.07));
+        // The plate arrives with the pointer and deepens under a press, both
+        // on the state spring instead of blinking between three alphas.
+        if (m_hover > 0.002 || m_pressed)
+            painter.fillRoundedRect(rect, 7, theme.text.withAlpha(0.07 * m_hover + (m_pressed ? 0.05 : 0)));
         const RectF box {(rect.width - m_size) / 2, (rect.height - m_size) / 2, m_size, m_size};
         glyphs::draw(painter, m_glyph, box, theme.text.withAlpha(0.8), 1.7);
     }
@@ -272,12 +281,21 @@ protected:
         if (localRect().contains(event.position) && onClicked)
             onClicked();
     }
-    void hoverChanged() override { requestPaint(); }
+    void hoverChanged() override
+    {
+        springTo(this, m_hoverAnimation, m_hover, isHovered() ? 1.0 : 0.0, ui::Motion::state(),
+                 [this](double value) {
+                     m_hover = value;
+                     requestPaint();
+                 });
+    }
 
 private:
     std::string m_glyph;
     double m_size;
+    double m_hover = 0;
     bool m_pressed = false;
+    std::unique_ptr<ui::Animation> m_hoverAnimation;
 };
 
 // One of the six coloured cards above My Lists.
@@ -317,9 +335,10 @@ protected:
     void paint(Painter& painter) override
     {
         const RectF rect = localRect();
-        // The card lifts towards the pointer: its colour brightens on a spring
-        // instead of switching as the pointer crosses the edge.
-        const Color top = m_color.lighter(1.0 + 0.07 + 0.05 * m_hover);
+        // The card lifts towards the pointer, and settles a little deeper
+        // under a press: colour on a spring instead of switching as the
+        // pointer crosses the edge.
+        const Color top = m_color.lighter(1.0 + 0.07 + 0.05 * m_hover + 0.03 * m_press);
         painter.fillRoundedRect(rect, kCardRadius, ui::LinearGradient::vertical(rect, top, m_color));
         glyphs::draw(painter, smartInfo(m_smart).glyph, {kMargin, 12, 21, 21},
                      Color{255, 255, 255, 245}, 1.8);
@@ -332,8 +351,23 @@ protected:
                      requestPaint();
                  });
     }
+    void pointerPress(const ui::PointerEvent& event) override
+    {
+        if (event.button != ui::MouseButton::Left)
+            return;
+        springTo(this, m_pressAnimation, m_press, 1.0, ui::Motion::state(),
+                 [this](double value) {
+                     m_press = value;
+                     requestPaint();
+                 });
+    }
     void pointerRelease(const ui::PointerEvent& event) override
     {
+        springTo(this, m_pressAnimation, m_press, 0.0, ui::Motion::state(),
+                 [this](double value) {
+                     m_press = value;
+                     requestPaint();
+                 });
         if (localRect().contains(event.position) && onClicked)
             onClicked();
     }
@@ -342,7 +376,9 @@ private:
     Smart m_smart;
     Color m_color;
     double m_hover = 0;
+    double m_press = 0;
     std::unique_ptr<ui::Animation> m_hoverAnimation;
+    std::unique_ptr<ui::Animation> m_pressAnimation;
     Label* m_count = nullptr;
     Label* m_name = nullptr;
 };
@@ -999,7 +1035,7 @@ private:
     {
         m_confirm = std::make_unique<ui::ConfirmDialog>(
             &m_owner.window(), tr("Delete List"),
-            format(tr("“{name}” and its reminders will be deleted. This cannot be undone."),
+            format(tr("“{name}” and its reminders will be deleted."),
                    {{"name", name}}));
         m_confirm->setConfirmText(tr("Delete"));
         m_confirm->setDestructive(true);
@@ -1072,14 +1108,24 @@ protected:
         const RectF rect = localRect();
         const double side = 54;
         const RectF disc {(rect.width - side) / 2, 22, side, side};
-        painter.fillEllipse(disc, theme.text.withAlpha(isHovered() ? 0.075 : 0.045));
+        painter.fillEllipse(disc, theme.text.withAlpha(0.045 + 0.03 * m_hover));
         glyphs::draw(painter, "check", {disc.x + 17, disc.y + 17, side - 34, side - 34},
                      theme.text.withAlpha(0.22), 2.0);
+    }
+    void hoverChanged() override
+    {
+        springTo(this, m_hoverAnimation, m_hover, isHovered() ? 1.0 : 0.0, ui::Motion::state(),
+                 [this](double value) {
+                     m_hover = value;
+                     requestPaint();
+                 });
     }
 
 private:
     Label* m_title = nullptr;
     Label* m_hint = nullptr;
+    double m_hover = 0;
+    std::unique_ptr<ui::Animation> m_hoverAnimation;
 };
 
 class DetailView : public ui::View
@@ -1122,6 +1168,21 @@ public:
 
     void refresh()
     {
+        // Another list, another smart view, or entering and leaving a search is
+        // a new page: it fades and lifts into place instead of being cut in.
+        std::string page = m_owner.mode() == RemindersWindow::Mode::List
+            ? "list:" + m_owner.listId()
+            : "smart:" + std::to_string(int(m_owner.smart()));
+        if (!m_owner.search().empty())
+            page += ":search";
+        // Reordering or hiding the finished rows changes the page's shape, so
+        // it takes the same arrival as another list does.
+        page += ":sort" + std::to_string(int(m_owner.sort()));
+        if (m_owner.hideCompleted())
+            page += ":hidden";
+        const bool pageChanged = page != m_pageKey;
+        m_pageKey = page;
+
         std::vector<ui::View*> keep {m_title, m_count, m_completed, m_clear, m_hide};
         std::vector<ui::View*> drop;
         for (const auto& child : children())
@@ -1169,6 +1230,17 @@ public:
         requestLayout();
         if (ui::View* host = parent())
             host->requestLayout();
+        if (pageChanged && animates()) {
+            setOpacity(0);
+            m_offset = 10;
+            springTo(this, m_pageFade, 0, 1, ui::Motion::fade(),
+                     [this](double value) { setOpacity(value); });
+            springTo(this, m_pageSlide, 10, 0, ui::Motion::state(),
+                     [this](double value) {
+                         m_offset = value;
+                         requestLayout();
+                     });
+        }
     }
 
     double heightForWidth(double width) const override
@@ -1194,7 +1266,7 @@ protected:
         m_completed->setGeometry({kPageMargin, y, std::max(0.0, width - 140), 22});
         m_clear->setGeometry({kPageMargin + width - 118, y, 56, 22});
         m_hide->setGeometry({kPageMargin + width - 60, y, 60, 22});
-        y = 118;
+        y = 118 + m_offset;
         if (m_empty)
             m_empty->setGeometry({kPageMargin, y, width, 190});
         for (SectionBlock* section : m_sections) {
@@ -1239,6 +1311,9 @@ private:
         });
         menu.addItem(tr("Due in a Week"), [this, listId, section, item] {
             m_owner.setDue(listId, section, item, Store::isoDay(7));
+        });
+        menu.addItem(tr("Custom Date…"), [this, listId, section, item] {
+            m_owner.showDueDateDialog(listId, section, item);
         });
         menu.addItem(tr("No Due Date"), [this, listId, section, item] {
             m_owner.setDue(listId, section, item, std::string());
@@ -1302,7 +1377,7 @@ private:
     {
         m_confirm = std::make_unique<ui::ConfirmDialog>(
             &m_owner.window(), tr("Delete Section"),
-            format(tr("\u201c{name}\u201d and its reminders will be deleted. This cannot be undone."),
+            format(tr("\u201c{name}\u201d and its reminders will be deleted."),
                    {{"name", name}}));
         m_confirm->setConfirmText(tr("Delete"));
         m_confirm->setDestructive(true);
@@ -1460,6 +1535,74 @@ private:
     std::unique_ptr<ui::Menu> m_menu;
     std::unique_ptr<ui::ConfirmDialog> m_confirm;
     std::vector<std::unique_ptr<ui::View>> m_retired;
+    // The page on show, and the lift and fade it arrives with.
+    std::string m_pageKey;
+    double m_offset = 0;
+    std::unique_ptr<ui::Animation> m_pageFade;
+    std::unique_ptr<ui::Animation> m_pageSlide;
+};
+
+// A date typed rather than picked from the four a reminder's menu offers.
+class DueDatePage : public ui::View
+{
+public:
+    explicit DueDatePage(std::string initial)
+    {
+        setName("due-date-page");
+        m_hint = addChild<Label>(tr("Due date"));
+        m_hint->setFontSize(12);
+        m_hint->setColor(ui::ColorRecipe{ui::Theme::current().text.withAlpha(0.6)});
+        m_field = addChild<ui::TextField>(std::move(initial));
+        m_field->setPlaceholder(tr("YYYY-MM-DD"));
+        m_field->setFontSize(13);
+        m_field->onAccepted = [this] { save(); };
+        m_error = addChild<Label>();
+        m_error->setFontSize(12);
+        m_error->setColor(ui::ColorRecipe{ui::Theme::current().highlight});
+        m_cancel = addChild<ui::DialogButton>(tr("Cancel"));
+        m_cancel->onClicked = [this] {
+            if (onCancel)
+                onCancel();
+        };
+        m_save = addChild<ui::DialogButton>(tr("Save"), true);
+        m_save->onClicked = [this] { save(); };
+    }
+
+    std::function<void(const std::string&)> onAccepted;
+    std::function<void()> onCancel;
+
+    SizeF sizeHint() const override { return {0, 160}; }
+
+protected:
+    void layout() override
+    {
+        const RectF rect = localRect();
+        const double width = std::max(0.0, rect.width - 40);
+        m_hint->setGeometry({20, 14, width, 18});
+        m_field->setGeometry({20, 36, width, 36});
+        m_error->setGeometry({20, 76, width, 18});
+        m_cancel->setGeometry({rect.width - 20 - 96 - 10 - 96, rect.height - 48, 96, 34});
+        m_save->setGeometry({rect.width - 20 - 96, rect.height - 48, 96, 34});
+    }
+
+private:
+    void save()
+    {
+        const std::string text = m_field->text();
+        // Empty takes the reminder off the schedule, as "No Due Date" does.
+        if (!text.empty() && !Store::isDate(text)) {
+            m_error->setText(tr("Use a date like 2026-12-31"));
+            return;
+        }
+        if (onAccepted)
+            onAccepted(text);
+    }
+
+    Label* m_hint = nullptr;
+    Label* m_error = nullptr;
+    ui::TextField* m_field = nullptr;
+    ui::DialogButton* m_cancel = nullptr;
+    ui::DialogButton* m_save = nullptr;
 };
 
 class HeaderBar : public ui::View
@@ -1492,6 +1635,21 @@ public:
         m_buttons[1]->onClicked = [this] { ui::Clipboard::setText(m_owner.pageAsText()); };
         m_buttons[2]->onClicked = [this] { showSortMenu(); };
         m_buttons[3]->onClicked = [this] { m_owner.addItemToCurrent(); };
+
+        // The title bar's own entry to the application menu, while no bar of
+        // the session has claimed the menu the app exports.
+        m_appMenu = addChild<ui::Button>("⋯");
+        m_appMenu->setName("local-menu");
+        m_appMenu->setToolTip(tr("Menu"));
+        m_appMenu->onClicked = [this] { m_owner.openFallbackMenu(m_appMenu); };
+    }
+
+    // The same commands the status bar's menu offers, hidden once the bar has
+    // taken the app's menu.
+    void setAppMenuAvailable(bool available)
+    {
+        m_appMenu->setVisible(!available);
+        requestLayout();
     }
 
     void setSearchText(const std::string& text)
@@ -1523,6 +1681,8 @@ protected:
             (*it)->setGeometry({x, (rect.height - 28) / 2, 28, 28});
             x -= 2;
         }
+        if (m_appMenu->isVisible())
+            m_appMenu->setGeometry({x - 28, (rect.height - 28) / 2, 28, 28});
         m_search->setGeometry({m_pill.x + 8, m_pill.y, m_pill.width - 16, m_pill.height});
     }
     void paint(Painter& painter) override
@@ -1562,7 +1722,7 @@ private:
             return;
         m_confirm = std::make_unique<ui::ConfirmDialog>(
             &m_owner.window(), tr("Delete List"),
-            format(tr("“{name}” and its reminders will be deleted. This cannot be undone."),
+            format(tr("“{name}” and its reminders will be deleted."),
                    {{"name", list->name}}));
         m_confirm->setConfirmText(tr("Delete"));
         m_confirm->setDestructive(true);
@@ -1589,6 +1749,7 @@ private:
     RemindersWindow& m_owner;
     Label* m_title = nullptr;
     std::vector<GlyphButton*> m_buttons;
+    ui::Button* m_appMenu = nullptr;
     ui::TextField* m_search = nullptr;
     RectF m_pill;
     std::unique_ptr<ui::Menu> m_menu;
@@ -1744,6 +1905,12 @@ public:
             m_detail->refresh();
     }
 
+    void setAppMenuAvailable(bool available)
+    {
+        if (m_headerBar)
+            m_headerBar->setAppMenuAvailable(available);
+    }
+
     void setSearchText(const std::string& text)
     {
         if (m_headerBar)
@@ -1822,7 +1989,7 @@ private:
 
 // ---- the window -------------------------------------------------------
 
-RemindersWindow::RemindersWindow()
+RemindersWindow::RemindersWindow(base::dbus::Connection* bus)
     : m_store(std::make_unique<Store>(Store::load()))
     , m_window(std::make_unique<ui::Window>())
 {
@@ -1867,11 +2034,33 @@ RemindersWindow::RemindersWindow()
 
     m_window->addShortcut(ui::ControlModifier, ui::key::letter('f'), [this] { m_root->focusSearch(); });
     m_window->addShortcut(ui::ControlModifier, ui::key::letter('n'), [this] { addItemToCurrent(); });
+    m_window->addShortcut(ui::ControlModifier | ui::ShiftModifier, ui::key::letter('n'), [this] { createList(); });
+    m_window->addShortcut(ui::ControlModifier | ui::ShiftModifier, ui::key::letter('c'), [this] {
+        ui::Clipboard::setText(pageAsText());
+    });
     m_window->addShortcut(ui::NoModifier, ui::key::Escape, [this] { clearSearch(); });
+    m_window->addShortcut(ui::ControlModifier, ui::key::letter('q'), [] { ui::Application::instance()->quit(); });
+    m_window->addShortcut(ui::ControlModifier, ui::key::letter('e'), [this] { exportReminders(); });
+    m_window->addShortcut(ui::ControlModifier, ui::key::letter('i'), [this] { importReminders(); });
+    m_window->addShortcut(ui::ControlModifier, ui::key::letter('z'), [this] { undo(); });
 
     m_window->onCloseRequested = [this] { ui::Application::instance()->quit(); };
 
+    m_toast = std::make_unique<ui::Toast>(m_window.get());
+
+    // The status bar's menu, as every Lingmo application exports one. Until a
+    // bar claims it, the title bar keeps a menu of the same commands.
+    if (!bus && ui::Application::instance())
+        bus = ui::Application::instance()->sessionBus();
+    if (bus) {
+        m_globalMenu = std::make_unique<GlobalMenu>(
+            bus, [this] { return menuEntries(); }, std::function<void()>{});
+        if (m_globalMenu)
+            m_menuAvailability = m_globalMenu->availabilityChanged.connect([this](bool) { refresh(); });
+    }
+
     startNotices();
+    refresh();
 }
 
 // The background copy of the app owns the announcements whenever it is
@@ -2072,9 +2261,13 @@ void RemindersWindow::renameItem(const std::string& listId, int section, int ite
 
 void RemindersWindow::removeItem(const std::string& listId, int section, int item)
 {
+    if (!itemAt(listId, section, item))
+        return;
+    pushUndo(tr("Reminder deleted"));
     m_store->removeItem(listId, section, item);
     m_store->save();
     scheduleRefresh();
+    showToast(m_undoMessage);
 }
 
 void RemindersWindow::moveItem(const std::string& listId, int section, int item,
@@ -2111,9 +2304,11 @@ void RemindersWindow::assignItem(const std::string& listId, int section, int ite
 
 void RemindersWindow::deleteSection(const std::string& listId, const std::string& name)
 {
+    pushUndo(tr("Section deleted"));
     m_store->removeSection(listId, name);
     m_store->save();
     scheduleRefresh();
+    showToast(m_undoMessage);
 }
 
 void RemindersWindow::moveList(const std::string& id, int delta)
@@ -2128,8 +2323,14 @@ void RemindersWindow::clearCompleted()
 {
     if (m_mode != Mode::List)
         return;
+    const List* list = m_store->list(m_listId);
+    if (!list || m_store->completed(*list) == 0)
+        return;
+    pushUndo(tr("Finished reminders cleared"));
     m_store->clearCompleted(m_listId);
     m_store->save();
+    refresh();
+    showToast(m_undoMessage);
 }
 
 void RemindersWindow::createList()
@@ -2156,15 +2357,22 @@ void RemindersWindow::renameList(const std::string& id, const std::string& name)
 
 void RemindersWindow::deleteList(const std::string& id)
 {
-    const bool wasCurrent = m_mode == Mode::List && m_listId == id;
-    if (!m_store->removeList(id))
+    if (!m_store->list(id))
         return;
+    pushUndo(tr("List deleted"));
+    const bool wasCurrent = m_mode == Mode::List && m_listId == id;
+    if (!m_store->removeList(id)) {
+        m_undoJson.clear();
+        m_undoMessage.clear();
+        return;
+    }
     m_store->save();
     if (wasCurrent) {
         m_mode = Mode::List;
         m_listId = m_store->lists().empty() ? std::string() : m_store->lists().front().id;
     }
     refresh();
+    showToast(m_undoMessage);
 }
 
 void RemindersWindow::addSection(const std::string& listId)
@@ -2265,10 +2473,298 @@ std::string RemindersWindow::pageAsText() const
     return text;
 }
 
+// The application menu, in the compact title bar while no bar of the session
+// has taken it. It is the same list menuEntries() gives the bar, so a command
+// means the same thing whichever shows it.
+namespace {
+
+std::string shortcutText(const std::vector<std::string>& shortcut)
+{
+    std::string text;
+    for (const std::string& part : shortcut)
+        text += (text.empty() ? "" : "+") + part;
+    return text;
+}
+
+void fillLocalMenu(ui::Menu& menu, const std::vector<GlobalMenu::Entry>& entries)
+{
+    for (const GlobalMenu::Entry& entry : entries) {
+        if (entry.separator) {
+            menu.addSeparator();
+            continue;
+        }
+        if (!entry.children.empty()) {
+            ui::Menu* submenu = menu.addSubmenu(entry.label);
+            fillLocalMenu(*submenu, entry.children);
+            continue;
+        }
+        const size_t row = menu.addItem(entry.label, entry.action, shortcutText(entry.shortcut));
+        menu.setItemEnabled(row, entry.enabled);
+        menu.setItemVisible(row, entry.visible);
+        if (entry.checkable)
+            menu.setItemChecked(row, entry.checked);
+    }
+}
+
+} // namespace
+
+std::vector<GlobalMenu::Entry> RemindersWindow::menuEntries()
+{
+    using E = GlobalMenu::Entry;
+    const auto item = [](std::string label, std::function<void()> action,
+                         std::vector<std::string> shortcut = {}) {
+        E entry;
+        entry.label = std::move(label);
+        entry.action = std::move(action);
+        entry.shortcut = std::move(shortcut);
+        return entry;
+    };
+
+    const bool onList = m_mode == Mode::List;
+    const List* list = onList ? m_store->list(m_listId) : nullptr;
+    const bool hasCompleted = list && m_store->completed(*list) > 0;
+
+    E file;
+    file.label = tr("File");
+    file.children = {
+        item(tr("New Reminder"), [this] { addItemToCurrent(); }, {"Control", "n"}),
+        item(tr("New List"), [this] { createList(); }, {"Control", "Shift", "n"}),
+        item(tr("New Section"), [this] { addSection(m_listId); }),
+        E{.separator = true},
+        item(tr("Export…"), [this] { exportReminders(); }, {"Control", "e"}),
+        item(tr("Import…"), [this] { importReminders(); }, {"Control", "i"}),
+        E{.separator = true},
+        item(tr("Quit"), [] { ui::Application::instance()->quit(); }, {"Control", "q"}),
+    };
+    file.children[2].visible = onList;
+
+    E edit;
+    edit.label = tr("Edit");
+    edit.children = {
+        item(tr("Search"), [this] { if (m_root) m_root->focusSearch(); }, {"Control", "f"}),
+        item(tr("Copy Page"), [this] { ui::Clipboard::setText(pageAsText()); },
+             {"Control", "Shift", "c"}),
+        item(tr("Undo Delete"), [this] { undo(); }, {"Control", "z"}),
+        E{.separator = true},
+    };
+    edit.children[2].enabled = canUndo();
+
+    E sort;
+    sort.label = tr("Sort");
+    const std::pair<const char*, Sort> kOrders[] = {
+        {tr("Manual Order"), Sort::Manual},
+        {tr("By Name"), Sort::Title},
+        {tr("By Due Date"), Sort::Due},
+    };
+    for (const auto& [label, order] : kOrders) {
+        E entry = item(label, [this, order] { setSort(order); });
+        entry.checkable = true;
+        entry.checked = m_sort == order;
+        sort.children.push_back(std::move(entry));
+    }
+    edit.children.push_back(std::move(sort));
+
+    E hide = item(tr("Hide Completed"), [this] { toggleHideCompleted(); });
+    hide.checkable = true;
+    hide.checked = m_hideCompleted;
+    edit.children.push_back(std::move(hide));
+
+    E clear = item(tr("Clear Completed"), [this] { clearCompleted(); });
+    clear.enabled = hasCompleted;
+    edit.children.push_back(std::move(clear));
+
+    edit.children.push_back(E{.separator = true});
+    E remove = item(tr("Delete List"), [this] { confirmDeleteList(m_listId); });
+    remove.enabled = onList && list;
+    edit.children.push_back(std::move(remove));
+
+    E help;
+    help.label = tr("Help");
+    help.children = {item(tr("About Reminders"), [this] { showAbout(); })};
+
+    return {std::move(file), std::move(edit), std::move(help)};
+}
+
+bool RemindersWindow::menuAvailable() const
+{
+    return m_globalMenu && m_globalMenu->isAvailable();
+}
+
+void RemindersWindow::refreshMenus()
+{
+    if (m_globalMenu)
+        m_globalMenu->update();
+}
+
+void RemindersWindow::openFallbackMenu(ui::View* anchor)
+{
+    m_localMenu = std::make_unique<ui::Menu>();
+    fillLocalMenu(*m_localMenu, menuEntries());
+    m_localMenu->popupFor(anchor, 4);
+}
+
+void RemindersWindow::showAbout()
+{
+    if (!m_about)
+        m_about = std::make_unique<ui::AboutDialog>(m_window.get());
+    m_about->setName(tr("Reminders"));
+    m_about->setIconSource("planner");
+    m_about->setDescription(
+        tr("Lists and the days: smart lists, due dates, repeating reminders, and a "
+           "notification when one comes due."));
+    m_about->show();
+}
+
+void RemindersWindow::pushUndo(const std::string& message)
+{
+    m_undoJson = m_store->toJson();
+    m_undoListId = m_listId;
+    m_undoMessage = message;
+    refreshMenus();
+}
+
+void RemindersWindow::showToast(const std::string& message)
+{
+    if (!m_toast || message.empty())
+        return;
+    std::string actionText;
+    std::function<void()> action;
+    if (canUndo()) {
+        actionText = tr("Undo");
+        action = [this] { undo(); };
+    }
+    m_toast->show(message, ui::Toast::Long, actionText, action);
+}
+
+void RemindersWindow::undo()
+{
+    if (m_undoJson.empty())
+        return;
+    const std::string text = m_undoJson;
+    m_undoJson.clear();
+    if (!m_store->replace(text)) {
+        refreshMenus();
+        return;
+    }
+    m_store->save();
+    if (m_store->list(m_undoListId)) {
+        m_mode = Mode::List;
+        m_listId = m_undoListId;
+    }
+    refresh();
+    if (m_toast)
+        m_toast->show(tr("Restored"), ui::Toast::Short);
+}
+
+void RemindersWindow::exportReminders()
+{
+    m_fileChooser = std::make_unique<ui::FileChooser>(m_window.get());
+    m_fileChooser->setMode(ui::FileChooser::Mode::SaveFile);
+    m_fileChooser->setTitle(tr("Export Reminders"));
+    m_fileChooser->setAcceptLabel(tr("Export"));
+    m_fileChooser->setFilters({ui::FileChooser::Filter{tr("Reminders file"), {"*.json"}}});
+    m_fileChooser->setCurrentFile("lingmo-reminders.json");
+    m_fileChooser->onAccepted = [this](const std::vector<std::string>& paths, const std::string&) {
+        if (paths.empty())
+            return;
+        std::ofstream out(paths.front(), std::ios::binary | std::ios::trunc);
+        const bool written = out && bool(out << m_store->toJson(true) << '\n');
+        if (m_toast)
+            m_toast->show(written ? tr("Reminders exported") : tr("Could not write the file"),
+                          ui::Toast::Normal);
+    };
+    m_fileChooser->open();
+}
+
+void RemindersWindow::importReminders()
+{
+    m_fileChooser = std::make_unique<ui::FileChooser>(m_window.get());
+    m_fileChooser->setMode(ui::FileChooser::Mode::OpenFile);
+    m_fileChooser->setTitle(tr("Import Reminders"));
+    m_fileChooser->setAcceptLabel(tr("Import"));
+    m_fileChooser->setFilters({ui::FileChooser::Filter{tr("Reminders file"), {"*.json"}}});
+    m_fileChooser->onAccepted = [this](const std::vector<std::string>& paths, const std::string&) {
+        if (paths.empty())
+            return;
+        std::ifstream in(paths.front(), std::ios::binary);
+        std::ostringstream text;
+        if (in)
+            text << in.rdbuf();
+        const std::string json = text.str();
+        if (Store::fromJson(json).lists().empty()) {
+            if (m_toast)
+                m_toast->show(tr("That file holds no reminder lists"), ui::Toast::Normal);
+            return;
+        }
+        m_confirm = std::make_unique<ui::ConfirmDialog>(
+            m_window.get(), tr("Import Reminders"),
+            tr("The lists on this page will be replaced by the file's."));
+        m_confirm->setConfirmText(tr("Import"));
+        m_confirm->onAccepted = [this, json] {
+            pushUndo(tr("Reminders imported"));
+            if (!m_store->replace(json)) {
+                m_undoJson.clear();
+                m_undoMessage.clear();
+                refreshMenus();
+                if (m_toast)
+                    m_toast->show(tr("That file holds no reminder lists"), ui::Toast::Normal);
+                return;
+            }
+            m_store->save();
+            m_mode = Mode::List;
+            m_listId = m_store->lists().empty() ? std::string() : m_store->lists().front().id;
+            m_search.clear();
+            if (m_root)
+                m_root->setSearchText({});
+            refresh();
+            showToast(m_undoMessage);
+        };
+        m_confirm->show();
+    };
+    m_fileChooser->open();
+}
+
+void RemindersWindow::showDueDateDialog(const std::string& listId, int section, int item)
+{
+    const Item* data = itemAt(listId, section, item);
+    if (!data)
+        return;
+    m_dueDialog = std::make_unique<ui::DialogWindow>(m_window.get(), tr("Due Date"), 360);
+    DueDatePage* page = m_dueDialog->setContent<DueDatePage>(
+        data->due.empty() ? Store::today() : data->due);
+    page->onAccepted = [this, listId, section, item](const std::string& date) {
+        setDue(listId, section, item, date);
+        if (m_dueDialog)
+            m_dueDialog->close();
+    };
+    page->onCancel = [this] {
+        if (m_dueDialog)
+            m_dueDialog->close();
+    };
+    m_dueDialog->show();
+}
+
+void RemindersWindow::confirmDeleteList(const std::string& id)
+{
+    const List* list = m_store->list(id);
+    if (!list)
+        return;
+    m_confirm = std::make_unique<ui::ConfirmDialog>(
+        m_window.get(), tr("Delete List"),
+        format(tr("“{name}” and its reminders will be deleted."), {{"name", list->name}}));
+    m_confirm->setConfirmText(tr("Delete"));
+    m_confirm->setDestructive(true);
+    m_confirm->onAccepted = [this, id] { deleteList(id); };
+    m_confirm->show();
+}
+
 void RemindersWindow::refresh()
 {
-    if (m_root)
+    if (m_root) {
+        m_root->setAppMenuAvailable(menuAvailable());
         m_root->refreshPanes();
+    }
+    refreshMenus();
 }
 
 void RemindersWindow::scheduleRefresh()

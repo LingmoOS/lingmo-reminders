@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lingmo-reminders\n"
 "Report-Msgid-Bugs-To: https://github.com/LingmoOS\n"
-"POT-Creation-Date: 2026-12-03 04:55+0800\n"
+"POT-Creation-Date: 2026-12-03 14:05+0800\n"
 "PO-Revision-Date: 2026-12-03 05:02+0800\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -199,8 +199,8 @@ msgstr "删除列表"
 
 #: src/reminderswindow.cpp
 #, python-brace-format
-msgid "“{name}” and its reminders will be deleted. This cannot be undone."
-msgstr "“{name}” 及其中的提醒事项都会被删除，无法撤销。"
+msgid "“{name}” and its reminders will be deleted."
+msgstr "“{name}” 及其中的提醒事项都会被删除。"
 
 #: src/reminderswindow.cpp
 msgid "Delete"
@@ -256,6 +256,10 @@ msgid "Due in a Week"
 msgstr "一周后到期"
 
 #: src/reminderswindow.cpp
+msgid "Custom Date…"
+msgstr "自定义日期…"
+
+#: src/reminderswindow.cpp
 msgid "No Due Date"
 msgstr "无到期日"
 
@@ -288,6 +292,26 @@ msgid "Delete Section"
 msgstr "删除分区"
 
 #: src/reminderswindow.cpp
+msgid "Due date"
+msgstr "到期日期"
+
+#: src/reminderswindow.cpp
+msgid "YYYY-MM-DD"
+msgstr "YYYY-MM-DD"
+
+#: src/reminderswindow.cpp
+msgid "Cancel"
+msgstr "取消"
+
+#: src/reminderswindow.cpp
+msgid "Save"
+msgstr "保存"
+
+#: src/reminderswindow.cpp
+msgid "Use a date like 2026-12-31"
+msgstr "请使用类似 2026-12-31 的日期"
+
+#: src/reminderswindow.cpp
 msgid "Settings"
 msgstr "设置"
 
@@ -306,6 +330,10 @@ msgstr "新建提醒事项"
 #: src/reminderswindow.cpp
 msgid "Search"
 msgstr "搜索"
+
+#: src/reminderswindow.cpp
+msgid "Menu"
+msgstr "菜单"
 
 #: src/reminderswindow.cpp
 msgid "Hide Completed"
@@ -328,9 +356,117 @@ msgid "By Due Date"
 msgstr "按到期日"
 
 #: src/reminderswindow.cpp
+msgid "Reminder deleted"
+msgstr "已删除提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "Section deleted"
+msgstr "已删除分区"
+
+#: src/reminderswindow.cpp
+msgid "Finished reminders cleared"
+msgstr "已清除完成的提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "List deleted"
+msgstr "已删除列表"
+
+#: src/reminderswindow.cpp
 #, python-brace-format
 msgid "{n} open"
 msgstr "{n} 项未完成"
+
+#: src/reminderswindow.cpp
+msgid "File"
+msgstr "文件"
+
+#: src/reminderswindow.cpp
+msgid "Export…"
+msgstr "导出…"
+
+#: src/reminderswindow.cpp
+msgid "Import…"
+msgstr "导入…"
+
+#: src/reminderswindow.cpp
+msgid "Quit"
+msgstr "退出"
+
+#: src/reminderswindow.cpp
+msgid "Edit"
+msgstr "编辑"
+
+#: src/reminderswindow.cpp
+msgid "Copy Page"
+msgstr "复制页面"
+
+#: src/reminderswindow.cpp
+msgid "Undo Delete"
+msgstr "撤销删除"
+
+#: src/reminderswindow.cpp
+msgid "Help"
+msgstr "帮助"
+
+#: src/reminderswindow.cpp
+msgid "About Reminders"
+msgstr "关于提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "Lists and the days: smart lists, due dates, repeating reminders, and a notification when one comes due."
+msgstr "清单与日程：智能列表、到期日期、重复提醒，以及到期时的通知。"
+
+#: src/reminderswindow.cpp
+msgid "Undo"
+msgstr "撤销"
+
+#: src/reminderswindow.cpp
+msgid "Restored"
+msgstr "已恢复"
+
+#: src/reminderswindow.cpp
+msgid "Export Reminders"
+msgstr "导出提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "Export"
+msgstr "导出"
+
+#: src/reminderswindow.cpp
+msgid "Reminders file"
+msgstr "提醒事项文件"
+
+#: src/reminderswindow.cpp
+msgid "Reminders exported"
+msgstr "提醒事项已导出"
+
+#: src/reminderswindow.cpp
+msgid "Could not write the file"
+msgstr "无法写入文件"
+
+#: src/reminderswindow.cpp
+msgid "Import Reminders"
+msgstr "导入提醒事项"
+
+#: src/reminderswindow.cpp
+msgid "Import"
+msgstr "导入"
+
+#: src/reminderswindow.cpp
+msgid "That file holds no reminder lists"
+msgstr "该文件中没有提醒清单"
+
+#: src/reminderswindow.cpp
+msgid "The lists on this page will be replaced by the file's."
+msgstr "本页的清单将被文件中的清单替换。"
+
+#: src/reminderswindow.cpp
+msgid "Reminders imported"
+msgstr "提醒事项已导入"
+
+#: src/reminderswindow.cpp
+msgid "Due Date"
+msgstr "到期日期"
 
 #: lingmo-reminders.desktop
 msgid "Task List"

@@ -410,3 +410,26 @@ TEST(ReminderStore, AFinishedReminderIsNotAnnounced)
     for (const Reminders::Notice& notice : Reminders::dueNotices(store, Store::isoDay(0), {}))
         EXPECT_NE("Book the train tickets", notice.title);
 }
+
+TEST(ReminderStore, IsDateAcceptsOnlyCalendarDates)
+{
+    EXPECT_TRUE(Store::isDate("2026-12-03"));
+    EXPECT_TRUE(Store::isDate("2024-02-29"));
+    EXPECT_FALSE(Store::isDate("2026-2-3"));
+    EXPECT_FALSE(Store::isDate("2026-02-31"));
+    EXPECT_FALSE(Store::isDate(""));
+    EXPECT_FALSE(Store::isDate("tomorrow"));
+}
+
+TEST(ReminderStore, ReplaceReadsAStoreAndRefusesAnythingElse)
+{
+    const Store source = Store::sample();
+    Store target = Store::sample();
+    ASSERT_TRUE(target.replace(source.toJson()));
+    EXPECT_EQ(source.lists().size(), target.lists().size());
+
+    const std::string before = target.toJson();
+    EXPECT_FALSE(target.replace("not a store"));
+    EXPECT_FALSE(target.replace("{\"lists\":[]}"));
+    EXPECT_EQ(before, target.toJson());
+}

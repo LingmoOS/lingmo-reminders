@@ -550,6 +550,12 @@ std::string Store::isoDay(int daysAhead) { return isoTomorrow(daysAhead); }
 
 std::string Store::today() { return isoTomorrow(0); }
 
+bool Store::isDate(const std::string& iso)
+{
+    std::tm day{};
+    return parseIso(iso, day);
+}
+
 std::string Store::addDays(const std::string& iso, int days)
 {
     std::tm day{};
@@ -761,6 +767,18 @@ Store Store::load()
     store.m_persistent = true;
     store.save();
     return store;
+}
+
+bool Store::replace(const std::string& text)
+{
+    Store store = fromJson(text);
+    if (store.m_lists.empty())
+        return false;
+    // The store this replaces is the one the file holds, so the next save
+    // writes it back where it came from.
+    store.m_persistent = true;
+    *this = std::move(store);
+    return true;
 }
 
 } // namespace Reminders

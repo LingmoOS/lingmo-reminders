@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-project(lingmo-reminders VERSION 1.2.3 LANGUAGES CXX)
+project(lingmo-reminders VERSION 1.2.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,7 @@ target_link_libraries(reminders-core PUBLIC Lingmo::SDKBase)
 
 add_library(reminders-ui STATIC
     src/duetext.cpp
+    src/globalmenu.cpp
     src/glyphs.cpp
     src/noticeservice.cpp
     src/reminderswindow.cpp
@@ -72,4 +73,13 @@ if(BUILD_TESTING)
     target_compile_definitions(lingmo-reminders-capture PRIVATE
                                REMINDERS_LOCALE_DIR="${REMINDERS_TEST_LOCALE_DIR}")
     add_test(NAME reminders-ui-preview COMMAND lingmo-reminders-capture ${CMAKE_CURRENT_BINARY_DIR}/preview)
+
+    # The exported menu and the title bar's fallback, over a private registrar.
+    find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)
+    add_executable(reminders-global-menu-test tests/global_menu_test.cpp)
+    target_link_libraries(reminders-global-menu-test PRIVATE reminders-ui Lingmo::SDKBase)
+    add_test(NAME reminders-global-menu
+             COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:reminders-global-menu-test>)
+    set_tests_properties(reminders-global-menu PROPERTIES
+                         PASS_REGULAR_EXPRESSION "Reminders global menu integration passed")
 endif()

@@ -142,6 +142,8 @@ public:
     static std::string isoDay(int daysAhead);
     // The day the app counts as today, "YYYY-MM-DD".
     static std::string today();
+    // Whether `iso` is a calendar date, "YYYY-MM-DD".
+    static bool isDate(const std::string& iso);
     // A date moved by whole days, "YYYY-MM-DD"; empty when it is not a date.
     static std::string addDays(const std::string& iso, int days);
     // Whole days from one date to another, negative when the second is
@@ -165,6 +167,10 @@ public:
     std::string toJson(bool indented = true) const;
     // Writes to the data directory; false when it could not.
     bool save() const;
+    // Replaces the lists with those in `text`, as a store read from the file
+    // would be; false when the text is not a store or holds no lists. The
+    // caller saves it.
+    bool replace(const std::string& text);
 
     static std::string path();
 

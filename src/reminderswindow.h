@@ -6,10 +6,18 @@
 #include <memory>
 #include <string>
 
+#include "globalmenu.h"
 #include "reminderstore.h"
 #include "ui/geometry.h"
 
 namespace Lingmo::ui {
+class AboutDialog;
+class ConfirmDialog;
+class DialogWindow;
+class FileChooser;
+class Menu;
+class Toast;
+class View;
 class Window;
 }
 
@@ -26,12 +34,32 @@ class NoticeService;
 class RemindersWindow
 {
 public:
-    RemindersWindow();
+    // `bus` carries the application menu; the session's own unless given, as
+    // a test gives one over a private registrar.
+    explicit RemindersWindow(Lingmo::base::dbus::Connection* bus = nullptr);
     ~RemindersWindow();
 
     void show();
     Lingmo::ui::Window& window();
     Store& store() { return *m_store; }
+
+    // The menu the session's bar shows, and the commands it offers. The
+    // compact title bar draws the same entries when no bar has claimed it.
+    std::vector<GlobalMenu::Entry> menuEntries();
+    bool menuAvailable() const;
+    void openFallbackMenu(Lingmo::ui::View* anchor);
+    void showAbout();
+
+    // A destructive edit can be taken back from the toast it leaves, or from
+    // the menu while the page is still as it was.
+    bool canUndo() const { return !m_undoJson.empty(); }
+    void undo();
+
+    void exportReminders();
+    void importReminders();
+    // Asks for a date of its own instead of the toolbar's four.
+    void showDueDateDialog(const std::string& listId, int section, int item);
+    void confirmDeleteList(const std::string& id);
 
     // What the right pane shows.
     enum class Mode {
@@ -119,9 +147,29 @@ private:
     // already doing it.
     void startNotices();
 
+    // Keeps the page as it is now, to be put back by undo().
+    void pushUndo(const std::string& message);
+    // A message at the foot of the window, with Undo while an edit can be
+    // taken back.
+    void showToast(const std::string& message);
+    void refreshMenus();
+
     std::unique_ptr<Lingmo::ui::Window> m_window;
     std::unique_ptr<Store> m_store;
     std::unique_ptr<NoticeService> m_notices;
+    std::unique_ptr<GlobalMenu> m_globalMenu;
+    Lingmo::base::Subscription m_menuAvailability;
+    std::unique_ptr<Lingmo::ui::AboutDialog> m_about;
+    std::unique_ptr<Lingmo::ui::Toast> m_toast;
+    std::unique_ptr<Lingmo::ui::FileChooser> m_fileChooser;
+    std::unique_ptr<Lingmo::ui::DialogWindow> m_dueDialog;
+    std::unique_ptr<Lingmo::ui::ConfirmDialog> m_confirm;
+    std::unique_ptr<Lingmo::ui::Menu> m_localMenu;
+    // The page as it was before the last destructive edit, the list that was
+    // open, and what to say when it is taken back.
+    std::string m_undoJson;
+    std::string m_undoListId;
+    std::string m_undoMessage;
     Root* m_root = nullptr;
     SidebarView* m_sidebar = nullptr;
     DetailView* m_detail = nullptr;

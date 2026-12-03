@@ -1,3 +1,21 @@
+lingmo-reminders (1.2.4) unstable; urgency=medium
+
+  * The application menu is exported as com.canonical.dbusmenu and registered
+    with AppMenu.Registrar, with Help and About Reminders; while no bar has
+    claimed it the title bar keeps a menu of the same commands.
+  * A reminder can be given a date of its own, typed, beside today, tomorrow
+    and a week.
+  * A deleted reminder, section, list or batch of finished reminders can be
+    taken back from the toast it leaves or from Edit > Undo Delete.
+  * The page exports to a JSON file and imports one, replacing the lists after
+    a confirmation.
+  * Pages, the title bar's buttons and the empty state move on springs:
+    another list fades and lifts into place, reordering or hiding finished
+    rows takes the same arrival, and hover plates come in instead of
+    switching.
+
+ -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 14:20:00 +0800
+
 lingmo-reminders (1.2.3) unstable; urgency=medium
 
   * A page opens on four short example lists instead of nine long ones. The

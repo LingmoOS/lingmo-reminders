@@ -196,10 +196,15 @@ int main(int argc, char** argv)
             if (!window.window().grab().savePng(std::string(argv[1]) + "/reminders-empty.png"))
                 return 2;
             // Removing a list takes its reminders with it; the preview does not
-            // keep the one it just made.
+            // keep the one it just made. The deletion leaves an Undo behind.
             window.deleteList(created_id);
             if (window.store().list(created_id))
                 return 8;
+            window.undo();
+            if (!window.store().list(created_id))
+                return 12;
+            // Nothing of the preview's own is kept for the next window.
+            window.deleteList(created_id);
 
             // The glass window, as a compositor that can draw glass gives it:
             // the sidebar is a tint over the blurred desktop, not a solid plate.

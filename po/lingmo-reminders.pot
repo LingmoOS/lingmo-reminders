@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lingmo-reminders\n"
 "Report-Msgid-Bugs-To: https://github.com/LingmoOS\n"
-"POT-Creation-Date: 2026-12-03 04:55+0800\n"
+"POT-Creation-Date: 2026-12-03 14:05+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -200,7 +200,7 @@ msgstr ""
 
 #: src/reminderswindow.cpp
 #, python-brace-format
-msgid "“{name}” and its reminders will be deleted. This cannot be undone."
+msgid "“{name}” and its reminders will be deleted."
 msgstr ""
 
 #: src/reminderswindow.cpp
@@ -257,6 +257,10 @@ msgid "Due in a Week"
 msgstr ""
 
 #: src/reminderswindow.cpp
+msgid "Custom Date…"
+msgstr ""
+
+#: src/reminderswindow.cpp
 msgid "No Due Date"
 msgstr ""
 
@@ -289,6 +293,26 @@ msgid "Delete Section"
 msgstr ""
 
 #: src/reminderswindow.cpp
+msgid "Due date"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "YYYY-MM-DD"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Cancel"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Save"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Use a date like 2026-12-31"
+msgstr ""
+
+#: src/reminderswindow.cpp
 msgid "Settings"
 msgstr ""
 
@@ -306,6 +330,10 @@ msgstr ""
 
 #: src/reminderswindow.cpp
 msgid "Search"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Menu"
 msgstr ""
 
 #: src/reminderswindow.cpp
@@ -329,8 +357,116 @@ msgid "By Due Date"
 msgstr ""
 
 #: src/reminderswindow.cpp
+msgid "Reminder deleted"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Section deleted"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Finished reminders cleared"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "List deleted"
+msgstr ""
+
+#: src/reminderswindow.cpp
 #, python-brace-format
 msgid "{n} open"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "File"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Export…"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Import…"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Quit"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Edit"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Copy Page"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Undo Delete"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Help"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "About Reminders"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Lists and the days: smart lists, due dates, repeating reminders, and a notification when one comes due."
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Undo"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Restored"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Export Reminders"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Export"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Reminders file"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Reminders exported"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Could not write the file"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Import Reminders"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Import"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "That file holds no reminder lists"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "The lists on this page will be replaced by the file's."
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Reminders imported"
+msgstr ""
+
+#: src/reminderswindow.cpp
+msgid "Due Date"
 msgstr ""
 
 #: lingmo-reminders.desktop
