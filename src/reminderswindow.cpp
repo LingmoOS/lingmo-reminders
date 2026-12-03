@@ -1205,7 +1205,9 @@ public:
         m_hide->setColor(ui::ColorRecipe{accent});
         const bool searching = !m_owner.search().empty();
         m_completed->setVisible(!searching);
-        m_clear->setVisible(!searching);
+        // Nothing to clear is not an offer: the link stays away until a
+        // finished reminder is there to go.
+        m_clear->setVisible(!searching && completedCount() > 0);
         m_hide->setVisible(!searching);
         m_hide->setText(m_owner.hideCompleted() ? tr("Show") : tr("Hide"));
         m_completed->setText(format(tr("{n} completed"), {{"n", std::to_string(completedCount())}}));
@@ -2236,13 +2238,36 @@ void RemindersWindow::addItemToCurrent()
 {
     if (m_mode == Mode::List) {
         const List* list = m_store->list(m_listId);
-        if (list)
-            addItem(list->id, list->sections.empty() ? list->name : list->sections.front().name);
+        if (!list) {
+            // Every list is gone: there is nowhere to put a reminder, so make
+            // the list first.
+            createList();
+            return;
+        }
+        addItem(list->id, list->sections.empty() ? list->name : list->sections.front().name);
         return;
     }
+
+    // A smart view has no list of its own, and it can be empty: the new
+    // reminder goes into the first list of the matches, or the first list,
+    // and that list's page is shown so the row and its editor are in sight
+    // instead of the new reminder falling outside the smart view's rule.
     const std::vector<Store::Entry> entries = m_store->entries(m_smart);
-    if (!entries.empty())
-        addItem(entries.front().list->id, entries.front().section->name);
+    const List* target = nullptr;
+    std::string section;
+    if (!entries.empty()) {
+        target = entries.front().list;
+        section = entries.front().section->name;
+    } else if (!m_store->lists().empty()) {
+        target = &m_store->lists().front();
+        section = target->sections.empty() ? target->name : target->sections.front().name;
+    } else {
+        createList();
+        return;
+    }
+    const std::string listId = target->id;
+    selectList(listId);
+    addItem(listId, section);
 }
 
 void RemindersWindow::renameItem(const std::string& listId, int section, int item,
@@ -2609,9 +2634,7 @@ void RemindersWindow::showAbout()
         m_about = std::make_unique<ui::AboutDialog>(m_window.get());
     m_about->setName(tr("Reminders"));
     m_about->setIconSource("planner");
-    m_about->setDescription(
-        tr("Lists and the days: smart lists, due dates, repeating reminders, and a "
-           "notification when one comes due."));
+    m_about->setDescription(tr("Lists, due dates, repeats and due notices."));
     m_about->show();
 }
 

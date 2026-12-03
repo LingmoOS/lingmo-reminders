@@ -10,8 +10,10 @@
 #include <libintl.h>
 
 #include "reminderswindow.h"
+#include "ui/about_dialog.h"
 #include "ui/application.h"
 #include "ui/keys.h"
+#include "ui/label.h"
 #include "base/i18n.h"
 #include "base/locale.h"
 #include "ui/test_input.h"
@@ -219,6 +221,36 @@ int main(int argc, char** argv)
                     return 2;
             }
             Lingmo::ui::TestInput::setGlassAvailable(false);
+
+            // The About description is a single line in a 300 wide dialog, so
+            // the string has to fit inside it rather than run off both edges.
+            const auto findLabel = [](Lingmo::ui::View* root, const std::string& text,
+                                      const auto& self) -> Lingmo::ui::Label* {
+                if (!root)
+                    return nullptr;
+                if (auto* label = dynamic_cast<Lingmo::ui::Label*>(root);
+                    label && label->text() == text)
+                    return label;
+                for (const auto& child : root->children())
+                    if (Lingmo::ui::Label* hit = self(child.get(), text, self))
+                        return hit;
+                return nullptr;
+            };
+            const std::string description =
+                Lingmo::I18n::tr("Lists, due dates, repeats and due notices.");
+            Lingmo::ui::AboutDialog about(&window.window());
+            about.setName(Lingmo::I18n::tr("Reminders"));
+            about.setIconSource("planner");
+            about.setDescription(description);
+            about.show();
+            about.window()->setScale(1.0);
+            about.window()->grab();
+            const Lingmo::ui::Label* descriptionLabel =
+                findLabel(about.window()->contentView(), description, findLabel);
+            if (!descriptionLabel || descriptionLabel->geometry().width > about.window()->size().width)
+                return 14;
+            if (!about.window()->grab().savePng(std::string(argv[1]) + "/reminders-about.png"))
+                return 2;
         }
     }
 
@@ -276,6 +308,27 @@ int main(int argc, char** argv)
         Lingmo::base::Locale::reloadSystem();
     } else {
         unsetenv("LANGUAGE");
+    }
+
+    // A smart view with nothing to show still takes a new reminder: the empty
+    // state and + put it into the first list and show that page, rather than
+    // doing nothing because the view itself holds no list to add beside.
+    {
+        const std::string smartData = std::string(argv[1]) + "/data-smart";
+        setenv("XDG_DATA_HOME", smartData.c_str(), 1);
+        Reminders::RemindersWindow smart;
+        smart.selectSmart(Reminders::Smart::Flagged);
+        if (!smart.store().entries(Reminders::Smart::Flagged).empty())
+            return 13;
+        const Reminders::List& first = smart.store().lists().front();
+        const size_t before = first.sections.empty() ? 0 : first.sections.front().items.size();
+        smart.addItemToCurrent();
+        if (smart.mode() != Reminders::RemindersWindow::Mode::List)
+            return 13;
+        const Reminders::List* target = smart.store().list(smart.listId());
+        if (!target || target->sections.empty()
+            || target->sections.front().items.size() != before + 1)
+            return 13;
     }
     return 0;
 }

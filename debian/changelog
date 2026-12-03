@@ -1,3 +1,15 @@
+lingmo-reminders (1.2.5+lingmo5u1) unstable; urgency=medium
+
+  * A smart list with nothing in it took no new reminder: the empty state and
+    + did nothing, since the view has no list of its own to add beside. They
+    put the reminder into the first list and show that page, where the new row
+    and its editor are, instead of staying on the empty view.
+  * Clear is offered only when a finished reminder is there to clear.
+  * The About dialog's description fits its one line: it was wider than the
+    300 wide window and ran off both edges.
+
+ -- Lingmo OS Team <team@lingmo.org>  Thu, 03 Dec 2026 15:10:00 +0800
+
 lingmo-reminders (1.2.4) unstable; urgency=medium
 
   * The application menu is exported as com.canonical.dbusmenu and registered

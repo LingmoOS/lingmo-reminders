@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lingmo-reminders\n"
 "Report-Msgid-Bugs-To: https://github.com/LingmoOS\n"
-"POT-Creation-Date: 2026-12-03 14:05+0800\n"
+"POT-Creation-Date: 2026-12-03 15:01+0800\n"
 "PO-Revision-Date: 2026-12-03 05:02+0800\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -413,8 +413,8 @@ msgid "About Reminders"
 msgstr "关于提醒事项"
 
 #: src/reminderswindow.cpp
-msgid "Lists and the days: smart lists, due dates, repeating reminders, and a notification when one comes due."
-msgstr "清单与日程：智能列表、到期日期、重复提醒，以及到期时的通知。"
+msgid "Lists, due dates, repeats and due notices."
+msgstr "清单、到期日期、重复提醒与到期通知。"
 
 #: src/reminderswindow.cpp
 msgid "Undo"
@@ -483,3 +483,6 @@ msgstr "提醒事项通知"
 #: lingmo-reminders-background.desktop
 msgid "Announce the reminders that come due"
 msgstr "提醒到期时发出通知"
+
+#~ msgid "Lists and the days: smart lists, due dates, repeating reminders, and a notification when one comes due."
+#~ msgstr "清单与日程：智能列表、到期日期、重复提醒，以及到期时的通知。"

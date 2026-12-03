@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lingmo-reminders\n"
 "Report-Msgid-Bugs-To: https://github.com/LingmoOS\n"
-"POT-Creation-Date: 2026-12-03 14:05+0800\n"
+"POT-Creation-Date: 2026-12-03 15:01+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -414,7 +414,7 @@ msgid "About Reminders"
 msgstr ""
 
 #: src/reminderswindow.cpp
-msgid "Lists and the days: smart lists, due dates, repeating reminders, and a notification when one comes due."
+msgid "Lists, due dates, repeats and due notices."
 msgstr ""
 
 #: src/reminderswindow.cpp
