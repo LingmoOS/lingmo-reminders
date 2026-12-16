@@ -186,9 +186,6 @@ Store Store::sample()
     Store store;
     store.m_persistent = false;
 
-    const std::string soon = isoTomorrow(3);
-    const std::string later = isoTomorrow(6);
-
     // A page opens on a few lists, enough to read, and no more: they are
     // ordinary lists, named in the session's language and deleted like any
     // other. A page that opened on a workbook of errands nobody wrote would
@@ -196,9 +193,9 @@ Store Store::sample()
     store.m_lists.push_back(listWith("reminders", tr("Reminders"), "#2F8BF5", "list",
         {{tr("Reminders"),
           {
-              {.title = tr("Water the plants"), .emoji = "🌱", .due = today(), .repeat = Repeat::Daily},
+              {.title = tr("Water the plants"), .emoji = "🌱"},
               {.title = tr("Call the dentist"), .emoji = "☎️"},
-              {.title = tr("Book the train tickets"), .emoji = "🚆", .due = today()},
+              {.title = tr("Book the train tickets"), .emoji = "🚆"},
               {.title = tr("Sort the holiday photos"), .emoji = "🖼️"},
           }}}));
 
@@ -206,14 +203,14 @@ Store Store::sample()
         {{tr("Family"),
           {
               {.title = tr("Sunday lunch"), .emoji = "🍲"},
-              {.title = tr("Grandma's birthday"), .emoji = "🎂", .assignee = "Mei", .due = soon},
-              {.title = tr("Fix the bike"), .emoji = "🚲", .due = later},
+              {.title = tr("Grandma's birthday"), .emoji = "🎂", .assignee = "Mei"},
+              {.title = tr("Fix the bike"), .emoji = "🚲"},
           }}}));
 
     store.m_lists.push_back(listWith("work", tr("Work"), "#2F8BF5", "star",
         {{tr("Work"),
           {
-              {.title = tr("Sprint review"), .emoji = "📊", .due = soon},
+              {.title = tr("Sprint review"), .emoji = "📊"},
               {.title = tr("Reply to Ana"), .emoji = "✉️"},
               {.title = tr("Update the roadmap"), .emoji = "🗺️"},
           }}}));
@@ -227,7 +224,7 @@ Store Store::sample()
              }},
             {tr("Dairy"),
              {
-                 {.title = tr("Milk"), .emoji = "🥛", .due = soon},
+                 {.title = tr("Milk"), .emoji = "🥛"},
                  {.title = tr("Eggs"), .emoji = "🥚"},
              }},
         }));

@@ -33,8 +33,8 @@ TEST(ReminderStore, TheSmartCardsCountEveryList)
 {
     const Store store = Store::sample();
     const Reminders::SmartCounts counts = store.counts();
-    EXPECT_EQ(2, counts.today);
-    EXPECT_EQ(6, counts.scheduled);
+    EXPECT_EQ(0, counts.today);
+    EXPECT_EQ(0, counts.scheduled);
     EXPECT_EQ(14, counts.all);
     EXPECT_EQ(0, counts.flagged);
     EXPECT_EQ(0, counts.completed);
@@ -42,6 +42,20 @@ TEST(ReminderStore, TheSmartCardsCountEveryList)
 
     EXPECT_EQ(counts.all, int(store.entries(Smart::All).size()));
     EXPECT_EQ(counts.assigned, int(store.entries(Smart::Assigned).size()));
+}
+
+TEST(ReminderStore, SampleRemindersHaveNoDatesOrNotifications)
+{
+    const Store store = Store::sample();
+    for (const Reminders::List& list : store.lists()) {
+        for (const Reminders::Section& section : list.sections) {
+            for (const Reminders::Item& item : section.items) {
+                EXPECT_TRUE(item.due.empty()) << item.title;
+                EXPECT_EQ(Reminders::Repeat::Never, item.repeat) << item.title;
+            }
+        }
+    }
+    EXPECT_TRUE(Reminders::dueNotices(store, Store::today(), {}).empty());
 }
 
 TEST(ReminderStore, TickingAReminderMovesItToCompletedAndBack)
@@ -146,10 +160,10 @@ TEST(ReminderStore, FlaggingAndDatingAReminder)
     EXPECT_EQ("Croissants", store.entries(Smart::Flagged)[0].item->title);
 
     store.setDue("groceries", 0, 0, Store::isoDay(0));
-    EXPECT_EQ(3, store.counts().today);
+    EXPECT_EQ(1, store.counts().today);
     store.setDue("groceries", 0, 0, std::string());
-    EXPECT_FALSE(store.entries(Smart::Today).empty());
-    EXPECT_EQ(2, store.counts().today);
+    EXPECT_TRUE(store.entries(Smart::Today).empty());
+    EXPECT_EQ(0, store.counts().today);
 }
 
 TEST(ReminderStore, AReminderMovesToAnotherListIntact)
@@ -298,6 +312,8 @@ TEST(ReminderStore, ARepeatingReminderKeepsItsOwnDayOfTheWeek)
 TEST(ReminderStore, TickingARepeatingReminderMovesItOn)
 {
     Store store = Store::sample();
+    store.setDue("reminders", 0, 0, Store::isoDay(0));
+    store.setRepeat("reminders", 0, 0, Reminders::Repeat::Daily);
     const Reminders::Item& water = store.list("reminders")->sections[0].items[0];
     ASSERT_EQ("Water the plants", water.title);
     ASSERT_EQ(Reminders::Repeat::Daily, water.repeat);
@@ -347,7 +363,7 @@ TEST(ReminderStore, OverdueRemindersWaitInToday)
 {
     Store store = Store::sample();
     store.setDue("groceries", 0, 0, Store::isoDay(-3));
-    EXPECT_EQ(3, store.counts().today);
+    EXPECT_EQ(1, store.counts().today);
     bool found = false;
     for (const Store::Entry& entry : store.entries(Smart::Today))
         found = found || (entry.item->title == "Croissants");
@@ -356,8 +372,11 @@ TEST(ReminderStore, OverdueRemindersWaitInToday)
 
 TEST(ReminderStore, WhatComesDueIsAnnouncedOnce)
 {
-    const Store store = Store::sample();
+    Store store = Store::sample();
     const std::string day = Store::isoDay(0);
+    store.setDue("reminders", 0, 0, day);
+    store.setRepeat("reminders", 0, 0, Reminders::Repeat::Daily);
+    store.setDue("reminders", 0, 2, day);
     const std::vector<Reminders::Notice> notices = Reminders::dueNotices(store, day, {});
     ASSERT_EQ(size_t(2), notices.size());
     EXPECT_EQ("Water the plants", notices[0].title);
@@ -374,8 +393,10 @@ TEST(ReminderStore, WhatComesDueIsAnnouncedOnce)
 
 TEST(ReminderStore, ARepeatingReminderComesRoundAgainTheNextDay)
 {
-    const Store store = Store::sample();
+    Store store = Store::sample();
     const std::string today = Store::isoDay(0);
+    store.setDue("reminders", 0, 0, today);
+    store.setRepeat("reminders", 0, 0, Reminders::Repeat::Daily);
     std::set<std::string> told;
     for (const Reminders::Notice& notice : Reminders::dueNotices(store, today, {}))
         told.insert(notice.key);
@@ -406,6 +427,7 @@ TEST(ReminderStore, AReminderMissedLongAgoIsNoLongerNews)
 TEST(ReminderStore, AFinishedReminderIsNotAnnounced)
 {
     Store store = Store::sample();
+    store.setDue("reminders", 0, 2, Store::isoDay(0));
     store.setDone("reminders", 0, 2, true); // Book the train tickets
     for (const Reminders::Notice& notice : Reminders::dueNotices(store, Store::isoDay(0), {}))
         EXPECT_NE("Book the train tickets", notice.title);
